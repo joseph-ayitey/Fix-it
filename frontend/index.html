@@ -12,6 +12,21 @@
       content="Tenants report what's broken with photos, landlords send the job to the right worker, and everyone follows the repair on one shared timeline until it's fixed."
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      // Pick light or dark before the page paints, so dark-mode visitors never see a white
+      // flash. A choice made with the header switch wins; otherwise follow the system.
+      // src/theme.js takes over once the app has loaded.
+      (function () {
+        var theme = null;
+        try {
+          theme = localStorage.getItem("fixit-theme");
+        } catch (e) {}
+        if (theme !== "light" && theme !== "dark") {
+          theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

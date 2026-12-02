@@ -5,6 +5,7 @@ import { RequireAuth, useAuth } from "./auth.jsx";
 import { useApi } from "./useApi.js";
 import { usePageMeta } from "./usePageMeta.js";
 import { Loading, Skeleton } from "./components/Status.jsx";
+import ThemeToggle from "./components/ThemeToggle.jsx";
 // Loaded straight away: where new visitors arrive (landing, sign in, sign up).
 import { LoginPage, SignupPage } from "./pages/AuthPages.jsx";
 import LandingPage from "./pages/LandingPage.jsx";
@@ -41,32 +42,35 @@ function Header() {
     <header className="site-header">
       <div className="container site-header__inner">
         <NavLink to="/" className="brand">
-          FiX-iT
+          Welcome 
         </NavLink>
-        {!user && (
-          <nav className="nav" aria-label="Account">
-            <NavLink to="/login">Sign in</NavLink>
-            <NavLink to="/signup" className="button button--small">
-              Create account
-            </NavLink>
-          </nav>
-        )}
-        {user && (
-          <nav className="nav" aria-label="Main">
-            <NavLink to="/" end>
-              Dashboard
-            </NavLink>
-            <NavLink to="/issues">{user.role === "worker" ? "Jobs" : "Issues"}</NavLink>
-            {user.role !== "worker" && <NavLink to="/properties">{user.role === "landlord" ? "Properties" : "My home"}</NavLink>}
-            {user.role !== "tenant" && <NavLink to="/team">{user.role === "landlord" ? "Team" : "Landlords"}</NavLink>}
-            <span className="nav__user" title={user.email}>
-              {user.name} <span className="badge">{user.role}</span>
-            </span>
-            <button type="button" className="button--ghost button--small" onClick={signOut}>
-              Sign out
-            </button>
-          </nav>
-        )}
+        <div className="site-header__end">
+          {!user && (
+            <nav className="nav" aria-label="Account">
+              <NavLink to="/login">Sign in</NavLink>
+              <NavLink to="/signup" className="button button--small">
+                Create account
+              </NavLink>
+            </nav>
+          )}
+          {user && (
+            <nav className="nav" aria-label="Main">
+              <NavLink to="/" end>
+                Dashboard
+              </NavLink>
+              <NavLink to="/issues">{user.role === "worker" ? "Jobs" : "Issues"}</NavLink>
+              {user.role !== "worker" && <NavLink to="/properties">{user.role === "landlord" ? "Properties" : "My home"}</NavLink>}
+              {user.role !== "tenant" && <NavLink to="/team">{user.role === "landlord" ? "Team" : "Landlords"}</NavLink>}
+              <span className="nav__user" title={user.email}>
+                {user.name} <span className="badge">{user.role}</span>
+              </span>
+              <button type="button" className="button--ghost button--small" onClick={signOut}>
+                Sign out
+              </button>
+            </nav>
+          )}
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

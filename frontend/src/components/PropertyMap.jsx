@@ -3,6 +3,7 @@ import L from "leaflet";
 // The map's own CSS travels with the map, so pages without a map never download it.
 import "leaflet/dist/leaflet.css";
 import { pinState } from "../labels.js";
+import { useTheme } from "../theme.js";
 
 // OpenStreetMap's standard tiles, which fit the project's use of Nominatim. Per OSM's
 // tile usage policy, attribution is required and heavy/production traffic should move to
@@ -42,6 +43,7 @@ export default function PropertyMap({ properties, onSelect, height = 360, colour
   const markersRef = useRef(new Map());
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
+  const [theme] = useTheme();
 
   useEffect(() => {
     const map = L.map(containerRef.current, { scrollWheelZoom: false });
@@ -98,6 +100,13 @@ export default function PropertyMap({ properties, onSelect, height = 360, colour
       if (selected) marker.bringToFront();
     }
   }, [selectedId, properties]);
+
+  // The pin colours differ between light and dark mode: recolour them (without moving the
+  // map) when the theme switch is flipped.
+  useEffect(() => {
+    if (!colourByState) return;
+    for (const p of properties) markersRef.current.get(p.id)?.setStyle({ fillColor: pinColour(pinState(p)) });
+  }, [theme, properties, colourByState]);
 
   return <div ref={containerRef} className="map" style={{ height }} role="region" aria-label="Map of properties" />;
 }
