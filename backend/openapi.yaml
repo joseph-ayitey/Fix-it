@@ -46,6 +46,8 @@ tags:
     description: Who works with whom, and the worker directory.
   - name: Dashboard
     description: Statistics and a live activity feed for the dashboard (decision record 0004).
+  - name: Assistant
+    description: Checks a report before it's sent, with a local AI model and built-in rules (decision record 0005).
 
 paths:
   /health:
@@ -233,7 +235,11 @@ paths:
     patch:
       tags: [Properties]
       operationId: updateProperty
-      summary: Rename a property (landlords)
+      summary: Edit a property's nickname or address (landlords)
+      description: |
+        Send the fields to change. A new address is looked up on OpenStreetMap again, like
+        when the property was added (see decision record 0006). An address you already use
+        for another of your properties is a 409.
       requestBody:
         required: true
         content:
@@ -249,6 +255,22 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    delete:
+      tags: [Properties]
+      operationId: deleteProperty
+      summary: Delete a property (landlords)
+      description: |
+        Only while nobody depends on it: a property with tenants linked or any issues (open
+        or closed) is a 409, so its history is never lost. Meant for a property added by
+        mistake, or with an address that can't be fixed (decision record 0006).
+      responses:
+        "204": { description: Deleted. }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 
   /properties/{propertyId}/join-code:
     parameters:
@@ -799,6 +821,64 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  /assistant/report-check:
+    post:
+      tags: [Assistant]
+      operationId: checkReport
+      summary: Check a report before sending it (tenants)
+      description: |
+        Looks at a report the tenant is about to send and suggests what to change. It
+        never changes or stores anything: the tenant decides, then sends the report with
+        `POST /issues` as usual. Photos aren't checked.
+
+        It can suggest:
+        - **safety** advice to act on now (a smell of gas, sparks or smoke);
+        - a higher **urgency**, when the description sounds more urgent than the urgency
+          chosen (it never suggests a lower one);
+        - a **duplicate**: one of the tenant's OWN open issues at this home that looks like
+          the same problem. Other tenants' reports are never searched or revealed.
+
+        An agent does the check: a local AI model looks things up with tools, in a loop,
+        then gives its verdict. Safety advice always comes from the built-in rules. When
+        the model is off, unreachable or too slow, the rules alone answer
+        (`checkedBy: rules`), so the check never fails because of the AI. It can take tens
+        of seconds with the AI: clients should let people skip it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewIssue" }
+            examples:
+              leakMarkedLow:
+                summary: A leak marked as low urgency
+                value:
+                  propertyId: 1
+                  title: Water coming through the bathroom ceiling
+                  description: Water is dripping from the light fitting in the bathroom since this morning.
+                  category: plumbing
+                  urgency: low
+      responses:
+        "200":
+          description: What the check noticed. An empty `suggestions` list means it looks fine.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportCheck" }
+              example:
+                checkedBy: ai
+                suggestions:
+                  - kind: urgency
+                    message: "This sounds like an active leak. Urgent issues go to the top of your landlord's inbox: mark it as Urgent?"
+                    urgency: urgent
+                    issue: null
+                steps:
+                  - { action: check_danger_signs, summary: "Found: water leaking" }
+                  - { action: find_my_open_issues, summary: "No similar open issues" }
+                  - { action: verdict, summary: Suggests marking it Urgent }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1117,10 +1197,12 @@ components:
         label: { type: [string, "null"], maxLength: 200, example: Eixample flat }
     PropertyUpdate:
       type: object
-      required: [label]
+      description: The fields to change; at least one.
+      minProperties: 1
       additionalProperties: false
       properties:
         label: { type: [string, "null"], maxLength: 200 }
+        address: { type: string, minLength: 5, maxLength: 500, example: "Carrer de Mallorca 401, Barcelona, Spain" }
     JoinRequest:
       type: object
       required: [code]
@@ -1280,6 +1362,66 @@ components:
       allOf:
         - $ref: "#/components/schemas/IssueFields"
       unevaluatedProperties: false
+    ReportCheck:
+      description: |
+        What the report check noticed. Suggestions only: nothing was changed or stored.
+      type: object
+      required: [checkedBy, suggestions, steps]
+      additionalProperties: false
+      properties:
+        checkedBy:
+          type: string
+          enum: [ai, rules]
+          description: |
+            `ai`: the local AI model reviewed the report (safety advice still comes from the
+            rules). `rules`: only the built-in rules ran, because the model is turned off,
+            unreachable or took too long.
+        suggestions:
+          description: Most important first (safety, then urgency, then duplicate).
+          type: array
+          maxItems: 3
+          items: { $ref: "#/components/schemas/ReportSuggestion" }
+        steps:
+          description: What the check did, in order, for "how was this checked?".
+          type: array
+          items:
+            type: object
+            required: [action, summary]
+            additionalProperties: false
+            properties:
+              action:
+                type: string
+                description: A tool the agent used (`check_danger_signs`, `find_my_open_issues`), `verdict`, or `ai_unavailable`.
+              summary: { type: string }
+    ReportSuggestion:
+      type: object
+      required: [kind, message, urgency, issue]
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum: [safety, urgency, duplicate]
+        message:
+          type: string
+          maxLength: 600
+          description: What to tell the tenant, ready to show.
+        urgency:
+          description: For `urgency`, the urgency to switch to. Otherwise null.
+          oneOf:
+            - { $ref: "#/components/schemas/Urgency" }
+            - { type: "null" }
+        issue:
+          description: For `duplicate`, the tenant's own open issue it looks like. Otherwise null.
+          oneOf:
+            - type: object
+              required: [id, title, status, createdAt]
+              additionalProperties: false
+              properties:
+                id: { type: integer }
+                title: { type: string }
+                status: { $ref: "#/components/schemas/IssueStatus" }
+                createdAt: { type: string, format: date-time }
+            - { type: "null" }
     IssueDetail:
       description: An issue with its timeline; landlords also get the job offers.
       unevaluatedProperties: false

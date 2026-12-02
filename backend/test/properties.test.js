@@ -105,3 +105,74 @@ test("a landlord can rename a property and remove a tenant", async () => {
   assert.equal(removed.status, 204);
   assert.equal((await ctx.api("GET", `/properties/${property.id}`, { token: tenant.token })).status, 404);
 });
+
+// Decision record 0006: edit the address (looked up again) and delete an unused property.
+
+test("a landlord fixes an address the map couldn't find: it's looked up again and lands on the map", async () => {
+  const landlord = await ctx.signUp("landlord");
+  const { body: wrong } = await ctx.api("POST", "/properties", { token: landlord.token, body: { address: "NOWHERE streeet 4", label: "Flat" } });
+  assert.equal(wrong.geocodeStatus, "no_match");
+
+  const fixed = await ctx.api("PATCH", `/properties/${wrong.id}`, { token: landlord.token, body: { address: "  Carrer de Mallorca 401, Barcelona  " } });
+  assert.equal(fixed.status, 200);
+  assert.equal(fixed.body.addressInput, "Carrer de Mallorca 401, Barcelona");
+  assert.equal(fixed.body.geocodeStatus, "ok");
+  assert.equal(fixed.body.latitude, 41.4031876);
+  assert.equal(fixed.body.label, "Flat", "fields not sent stay as they were");
+  assert.equal(fixed.body.joinCode, wrong.joinCode);
+
+  const both = await ctx.api("PATCH", `/properties/${wrong.id}`, { token: landlord.token, body: { label: null, address: "NOWHERE again 1" } });
+  assert.equal(both.body.label, null);
+  assert.equal(both.body.geocodeStatus, "no_match");
+  assert.equal(both.body.latitude, null, "the old location doesn't stay behind");
+});
+
+test("editing: an address used by another of your properties is a 409; bad input is a 400; others can't edit", async () => {
+  const landlord = await ctx.signUp("landlord");
+  const other = await ctx.signUp("landlord");
+  const tenant = await ctx.signUp("tenant");
+  await ctx.api("POST", "/properties", { token: landlord.token, body: { address: "Carrer de Balmes 150, Barcelona" } });
+  const { body: second } = await ctx.api("POST", "/properties", { token: landlord.token, body: { address: "Gran Via 10, Barcelona" } });
+  await ctx.api("POST", "/properties/join", { token: tenant.token, body: { code: second.joinCode } });
+
+  const clash = await ctx.api("PATCH", `/properties/${second.id}`, { token: landlord.token, body: { address: "carrer de balmes 150,barcelona" } });
+  assert.equal(clash.status, 409);
+  const same = await ctx.api("PATCH", `/properties/${second.id}`, { token: landlord.token, body: { address: "Gran Via 10, Barcelona" } });
+  assert.equal(same.status, 200, "keeping its own address isn't a clash");
+
+  assert.equal((await ctx.api("PATCH", `/properties/${second.id}`, { token: landlord.token, body: {} })).status, 400);
+  assert.equal((await ctx.api("PATCH", `/properties/${second.id}`, { token: landlord.token, body: { address: "     " } })).status, 400);
+  assert.equal((await ctx.api("PATCH", `/properties/${second.id}`, { token: other.token, body: { address: "Somewhere 1, Town" } })).status, 404);
+  assert.equal((await ctx.api("PATCH", `/properties/${second.id}`, { token: tenant.token, body: { address: "Somewhere 1, Town" } })).status, 403);
+});
+
+test("a landlord deletes a property added by mistake; with tenants or issues it's a 409", async () => {
+  const landlord = await ctx.signUp("landlord");
+  const other = await ctx.signUp("landlord");
+  const tenant = await ctx.signUp("tenant");
+  const add = async (address) => (await ctx.api("POST", "/properties", { token: landlord.token, body: { address } })).body;
+
+  const mistake = await add("NOWHERE lane 9");
+  assert.equal((await ctx.api("DELETE", `/properties/${mistake.id}`, { token: other.token })).status, 404);
+  assert.equal((await ctx.api("DELETE", `/properties/${mistake.id}`, { token: tenant.token })).status, 403);
+  assert.equal((await ctx.api("DELETE", `/properties/${mistake.id}`, { token: landlord.token })).status, 204);
+  assert.equal((await ctx.api("GET", `/properties/${mistake.id}`, { token: landlord.token })).status, 404);
+  assert.equal((await ctx.api("DELETE", `/properties/${mistake.id}`, { token: landlord.token })).status, 404);
+  assert.equal((await add("NOWHERE lane 9")).addressInput, "NOWHERE lane 9", "the address can be added again");
+
+  const lived = await add("Carrer de Sants 5, Barcelona");
+  await ctx.api("POST", "/properties/join", { token: tenant.token, body: { code: lived.joinCode } });
+  const withTenant = await ctx.api("DELETE", `/properties/${lived.id}`, { token: landlord.token });
+  assert.equal(withTenant.status, 409);
+  assert.match(withTenant.body.detail, /remove the 1 tenant/);
+
+  await ctx.api("POST", "/issues", {
+    token: tenant.token,
+    body: { propertyId: lived.id, title: "Boiler noise", category: "heating", urgency: "low", description: "It bangs at night." },
+  });
+  await ctx.api("DELETE", `/properties/${lived.id}/tenants/${tenant.user.id}`, { token: landlord.token });
+  const withIssue = await ctx.api("DELETE", `/properties/${lived.id}`, { token: landlord.token });
+  assert.equal(withIssue.status, 409);
+  assert.match(withIssue.body.detail, /1 issue on record/);
+  assert.equal((await ctx.api("GET", `/properties/${lived.id}`, { token: landlord.token })).status, 200);
+});

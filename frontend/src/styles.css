@@ -2116,3 +2116,131 @@ html.theme-switching *:not(.theme-switch__thumb) {
     transition: none;
   }
 }
+
+/* ---------- Report check (decision record 0005) ---------- */
+.report-check {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.report-check h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.report-check h2:focus {
+  outline: none;
+}
+.report-check--progress {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.report-check--progress > div {
+  flex: 1;
+  min-width: 200px;
+}
+.report-check__lead,
+.report-check--progress p {
+  margin: 0;
+}
+.report-check__lead {
+  font-weight: 600;
+}
+.report-check__spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid var(--accent-soft);
+  border-top-color: var(--accent);
+  animation: report-check-spin 0.9s linear infinite;
+}
+@keyframes report-check-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.report-check__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.report-check__item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--radius);
+  border-left: 4px solid var(--item);
+  background: var(--item-bg);
+}
+.report-check__item h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--item);
+}
+.report-check__item p {
+  margin: 0;
+}
+.report-check__item--safety {
+  --item: var(--danger);
+  --item-bg: var(--danger-bg);
+}
+.report-check__item--urgency {
+  --item: var(--warning);
+  --item-bg: var(--warning-bg);
+}
+.report-check__item--duplicate {
+  --item: var(--info-text);
+  --item-bg: var(--info-bg);
+}
+.report-check__item .button--ghost {
+  white-space: normal;
+  text-align: left;
+}
+.report-check__how summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.report-check__how ol {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .report-check__spinner {
+    animation-duration: 3s;
+  }
+}
+
+/* Edit and Delete on a landlord's property (decision record 0006) */
+.button--danger-ghost {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.button--danger-ghost:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+.card {
+  display: flex;
+  flex-direction: column;
+}
+.card__link {
+  flex: 1;
+}
+.card__actions {
+  padding: 0 16px 12px;
+}
+.property-actions__error {
+  margin: 6px 0 0;
+  color: var(--danger);
+  max-width: 40ch;
+}

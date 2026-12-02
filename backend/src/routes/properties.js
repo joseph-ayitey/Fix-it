@@ -2,13 +2,14 @@ import { Router } from "express";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import {
   createProperty,
+  deleteProperty,
   getPropertyFor,
   joinProperty,
   listPropertiesFor,
   regeocodeProperty,
   removeTenant,
   rotateJoinCode,
-  updatePropertyLabel,
+  updateProperty,
 } from "../models/properties.js";
 import { notFound } from "../utils/errors.js";
 import { DEFAULT_LIMIT } from "../utils/pagination.js";
@@ -58,10 +59,19 @@ export default function propertiesRouter({ geocoder }) {
     res.json(await getPropertyFor(req.user, idParam(req)));
   });
 
-  // PATCH /api/properties/:id  { label }
+  // PATCH /api/properties/:id  { label?, address? }: a new address is looked up again (0006)
   router.patch("/:propertyId", requireRole("landlord"), async (req, res) => {
-    const { label } = validate(req.body, { label: { max: 200 } });
-    res.json(await updatePropertyLabel(req.user, idParam(req), label));
+    const input = validate(req.body, { label: { max: 200 }, address: { required: "address" in req.body, min: 5, max: 500 } });
+    const changes = {};
+    if ("label" in req.body) changes.label = input.label ?? null;
+    if ("address" in req.body) changes.address = input.address;
+    res.json(await updateProperty(req.user, idParam(req), changes, geocoder));
+  });
+
+  // DELETE /api/properties/:id: only while it has no tenants and no issues (0006)
+  router.delete("/:propertyId", requireRole("landlord"), async (req, res) => {
+    await deleteProperty(req.user, idParam(req));
+    res.status(204).end();
   });
 
   // POST /api/properties/:id/join-code: issue a new code; the old one stops working

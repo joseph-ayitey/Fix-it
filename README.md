@@ -26,6 +26,8 @@ FIX-IT/
 │   ├── ARCHITECTURE.md        diagrams, architecture review, roadmap
 │   ├── problems.md            the API's error types (RFC 9457 Problem Details)
 │   └── decisions/             decision records (why the API looks the way it does)
+├── scripts/                   check-all.mjs (every pre-push check), pre-push-agent.sh
+├── .claude/agents/            pre-push-checker.md: the developer agent (Claude Code)
 │
 ├── backend/                   Node.js + Express API (port 3000)
 │   ├── openapi.yaml           THE API CONTRACT (OpenAPI 3.1), enforced by the server
@@ -37,7 +39,8 @@ FIX-IT/
 │   ├── scripts/               seed.js (demo data), import.js (CSV import), db-status.js
 │   ├── src/
 │   │   ├── server.js          builds the Express app, starts it
-│   │   ├── routes/            HTTP endpoints: auth, properties, issues, offers, team, health
+│   │   ├── routes/            HTTP endpoints: auth, properties, issues, offers, team, assistant, health
+│   │   ├── assistant/         the report check: agent loop, built-in rules, Ollama client
 │   │   ├── middleware/        auth.js (token -> user, role), idempotency.js (Idempotency-Key)
 │   │   ├── models/            the repository layer: the ONLY code that runs SQL
 │   │   ├── db/                connection pool, schema.sql, migrations/
@@ -70,6 +73,20 @@ and on every response in development and tests. Errors are [Problem Details](doc
 lists are cursor-paginated, creating an issue is idempotent, and every design decision is
 recorded in [docs/decisions/](docs/decisions/README.md).
 
+**Week 4: two agents, free to run.**
+- **Report check** (in the app): when a tenant presses Send, an AI agent checks the report
+  first. It suggests marking it Urgent when it sounds like a safety risk (and gives safety
+  advice for gas or sparks), and points out when it repeats one of the tenant's own open
+  issues. It works in a loop with two tools, runs on a free local model
+  ([Ollama](https://ollama.com), `qwen2.5:3b`), and falls back to built-in rules when the
+  model is off or slow. The tenant always decides. Why and how:
+  [decision record 0005](docs/decisions/0005-report-check-assistant.md).
+- **Pre-push checker** (for development): `./scripts/pre-push-agent.sh` runs every check
+  (database, contract, both test suites, build, test counts in the docs), fixes what it
+  safely can, checks again and reports. It's a Claude Code agent
+  ([`.claude/agents/pre-push-checker.md`](.claude/agents/pre-push-checker.md)) driving
+  [`scripts/check-all.mjs`](scripts/check-all.mjs); it can't commit, push or read `.env`.
+
 **Week 1 hand-in:** the API choice, how to run it, the schema and what was surprising in
 the data are all in **[backend/README.md](backend/README.md)**, which starts with a table
 mapping each assignment item to its file.
@@ -85,6 +102,8 @@ docker compose up -d db     # PostgreSQL 16 in Docker
 npm run seed                # optional: demo accounts (password: password123)
 npm run import              # optional: import samples/properties.csv (needs the demo landlord, or --landlord you@x.com)
 npm run dev                 # http://localhost:3000/api
+                            # optional, for the AI report check: install Ollama
+                            # (ollama.com), then `ollama pull qwen2.5:3b`
 
 # terminal 2: web app
 cd frontend
@@ -97,6 +116,13 @@ as a landlord, tenant or worker. To test all three at once, use three browser ta
 tab has its own sign-in. (`npm run seed` creates demo accounts instead, all with password
 `password123`: `landlord@fixit.test`, `tenant@fixit.test`, `worker@fixit.test`.)
 
+## Before you push
+
+```bash
+node scripts/check-all.mjs      # every check, with a summary (full logs in .check-logs/)
+./scripts/pre-push-agent.sh     # the same, plus an agent that fixes what it safely can
+```
+
 ## Checking the API contract
 
 ```bash
@@ -107,8 +133,8 @@ cd backend && npx @redocly/cli lint openapi.yaml   # or from backend/ (same rule
 ## Tests
 
 ```bash
-cd backend && npm test     # 66 tests against real PostgreSQL (needs `docker compose up -d db`)
-cd frontend && npm test    # 29 tests, offline (jsdom, fake fetch)
+cd backend && npm test     # 106 tests against real PostgreSQL (needs `docker compose up -d db`)
+cd frontend && npm test    # 72 tests, offline (jsdom, fake fetch)
 ```
 
 ## What's next: roadmap

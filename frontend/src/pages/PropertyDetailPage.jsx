@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { useApi, usePagedApi } from "../useApi.js";
 import PropertyMap from "../components/PropertyMap.jsx";
 import IssueList from "../components/IssueList.jsx";
+import PropertyActions from "../components/PropertyActions.jsx";
 import { EmptyState, ErrorMessage, LoadMore, Skeleton } from "../components/Status.jsx";
 import { formatDate, propertyName } from "../labels.js";
 
@@ -112,6 +113,7 @@ function TenantsPanel({ property, onChange }) {
 export default function PropertyDetailPage() {
   const { id } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const isLandlord = user.role === "landlord";
 
@@ -165,6 +167,16 @@ export default function PropertyDetailPage() {
           Property added. Share the join code below with your tenants.
         </div>
       )}
+      {location.state?.justEdited &&
+        (location.state.addressChanged && !location.state.onMap ? (
+          <div className="banner banner--error" role="status">
+            Saved, but OpenStreetMap still couldn't find this address. Check the street, number and city, then edit it again.
+          </div>
+        ) : (
+          <div className="banner banner--success" role="status">
+            {location.state.addressChanged ? "Saved. The new address is on the map." : "Saved."}
+          </div>
+        ))}
       {location.state?.justJoined && (
         <div className="banner banner--success" role="status">
           You're linked to this home. You can now report issues to {p.landlord.name}.
@@ -181,6 +193,7 @@ export default function PropertyDetailPage() {
             Report an issue
           </Link>
         )}
+        {isLandlord && <PropertyActions property={p} onDeleted={(gone) => navigate("/properties", { state: { deleted: propertyName(gone) } })} />}
       </div>
 
       <div className="detail">
@@ -190,10 +203,17 @@ export default function PropertyDetailPage() {
           ) : (
             <div className="panel">
               <p className="muted small">{GEOCODE_MESSAGES[p.geocodeStatus]}</p>
-              {isLandlord && p.geocodeStatus !== "pending" && (
-                <button type="button" className="button--ghost button--small" onClick={retryGeocode} disabled={geocode.busy}>
-                  {geocode.busy ? "Looking up…" : "Try the map lookup again"}
-                </button>
+              {isLandlord && (
+                <div className="button-row">
+                  <Link to={`/properties/${p.id}/edit`} className="button button--small">
+                    Edit the address
+                  </Link>
+                  {p.geocodeStatus !== "pending" && (
+                    <button type="button" className="button--ghost button--small" onClick={retryGeocode} disabled={geocode.busy}>
+                      {geocode.busy ? "Looking up…" : "Try the map lookup again"}
+                    </button>
+                  )}
+                </div>
               )}
               <ErrorMessage error={geocode.error} title="The map lookup didn't work" />
             </div>

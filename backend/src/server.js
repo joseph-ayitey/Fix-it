@@ -26,15 +26,25 @@ import issuesRouter from "./routes/issues.js";
 import teamRouter from "./routes/team.js";
 import offersRouter from "./routes/offers.js";
 import dashboardRouter from "./routes/dashboard.js";
+import assistantRouter from "./routes/assistant.js";
+import { modelFromEnv } from "./assistant/ollama.js";
 
 export const OPENAPI_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "openapi.yaml");
 
 /**
- * @param {{ geocoder?: object, logError?: Function, validateResponses?: boolean }} options
+ * @param {{ geocoder?: object, assistantModel?: object|null, assistantTimeoutMs?: number,
+ *           logError?: Function, validateResponses?: boolean }} options
+ *   assistantModel: the AI model for the report check (decision record 0005); null = rules only.
  *   validateResponses: check every JSON response against the contract. On by default
  *   outside production (a mismatch is a bug: it fails loudly as a 500).
  */
-export function createApp({ geocoder = noGeocoder, logError = console.error, validateResponses = process.env.NODE_ENV !== "production" } = {}) {
+export function createApp({
+  geocoder = noGeocoder,
+  assistantModel = null,
+  assistantTimeoutMs,
+  logError = console.error,
+  validateResponses = process.env.NODE_ENV !== "production",
+} = {}) {
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "32kb" }));
@@ -74,6 +84,7 @@ export function createApp({ geocoder = noGeocoder, logError = console.error, val
   app.use("/api/team", teamRouter);
   app.use("/api/offers", offersRouter);
   app.use("/api/dashboard", dashboardRouter);
+  app.use("/api/assistant", assistantRouter({ model: assistantModel, timeoutMs: assistantTimeoutMs, logError }));
 
   // Express 5 sends errors thrown in async handlers here automatically.
   // eslint-disable-next-line no-unused-vars
@@ -150,7 +161,16 @@ async function main() {
     process.exit(1);
   }
 
-  const app = createApp({ geocoder });
+  // The report check's AI model (decision record 0005): free and local, via Ollama.
+  const assistantModel = modelFromEnv();
+  const assistantTimeoutMs = Number(process.env.ASSISTANT_TIMEOUT_MS) || undefined;
+  console.log(
+    assistantModel
+      ? `Report check: AI model ${assistantModel.name}, with the built-in rules as fallback.`
+      : "Report check: built-in rules only (ASSISTANT_MODEL=off).",
+  );
+
+  const app = createApp({ geocoder, assistantModel, assistantTimeoutMs });
 
   const server = app.listen(Number(PORT), () => {
     console.log(`FixIt API listening on http://localhost:${PORT}/api`);

@@ -13,5 +13,7 @@ contract, write a record here, and only then change the code.
 | [0002](0002-cursor-pagination.md) | Collections use cursor pagination | Accepted |
 | [0003](0003-idempotency-keys.md) | `POST /issues` is idempotent with an `Idempotency-Key` | Accepted |
 | [0004](0004-dashboard-endpoints.md) | Dashboard statistics and activity feed endpoints | Accepted |
+| [0005](0005-report-check-assistant.md) | A report check, done by a local AI agent with rule-based fallback | Accepted |
+| [0006](0006-edit-and-delete-properties.md) | Landlords can edit a property's address and delete an unused property | Accepted |
 
 Template: **Status · Date · Context · Decision · Alternatives considered · Consequences.**

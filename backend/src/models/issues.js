@@ -501,3 +501,29 @@ export async function summaryFor(viewer) {
   }
   return summary;
 }
+
+/**
+ * The tenant's OWN open issues at one of their homes, newest first, for the report check
+ * (decision record 0005). Never other tenants' issues: the check must not reveal them.
+ * 404 if it isn't one of the tenant's homes.
+ */
+export async function openIssuesForCheck(tenant, propertyId) {
+  if (tenant.role !== "tenant") throw forbidden(`only tenants report issues (you're signed in as a ${tenant.role})`);
+  await requirePropertyAccess(tenant, propertyId);
+  const rows = await many(
+    `SELECT id, title, description, category, status, created_at
+       FROM issues
+      WHERE reported_by = $1 AND property_id = $2 AND status IN ('open', 'in_progress')
+      ORDER BY created_at DESC
+      LIMIT 50`,
+    [tenant.id, propertyId],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    category: r.category,
+    status: r.status,
+    createdAt: iso(r.created_at),
+  }));
+}

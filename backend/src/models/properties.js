@@ -274,10 +274,58 @@ export async function regeocodeProperty(landlord, id, geocoder) {
   return getPropertyFor(landlord, id);
 }
 
-export async function updatePropertyLabel(landlord, id, label) {
-  await requirePropertyAccess(landlord, id);
-  await query(`UPDATE properties SET label = $2, updated_at = now() WHERE id = $1`, [id, label]);
+/**
+ * Landlord edits the nickname and/or the address (decision record 0006). A changed address
+ * is looked up on the map again; one the landlord already uses elsewhere is a 409.
+ */
+export async function updateProperty(landlord, id, { label, address }, geocoder) {
+  const row = await requirePropertyAccess(landlord, id);
+  if (label !== undefined) {
+    await query(`UPDATE properties SET label = $2, updated_at = now() WHERE id = $1`, [id, label]);
+  }
+  if (address !== undefined && address !== row.address_input) {
+    const key = addressKey(address);
+    const clash = await one(`SELECT id FROM properties WHERE landlord_id = $1 AND address_key = $2 AND id <> $3`, [landlord.id, key, id]);
+    if (clash) throw conflict("you've already added a property with this address");
+    const geo = await geocodeSafely(geocoder, address);
+    try {
+      await query(`UPDATE properties SET address_input = $11, address_key = $12, ${LOCATION_COLUMNS} WHERE id = $1`, [
+        id,
+        ...locationValues(geo),
+        address,
+        key,
+      ]);
+    } catch (err) {
+      if (err.code === PG.UNIQUE_VIOLATION && err.constraint === "properties_landlord_address_key") {
+        throw conflict("you've already added a property with this address");
+      }
+      throw err;
+    }
+  }
   return getPropertyFor(landlord, id);
+}
+
+/**
+ * Landlord deletes a property nobody depends on: no tenants and no issues, open or closed
+ * (decision record 0006). Checked in the DELETE itself, so a tenant joining at the same
+ * moment can't slip through.
+ */
+export async function deleteProperty(landlord, id) {
+  await requirePropertyAccess(landlord, id);
+  const { rowCount } = await query(
+    `DELETE FROM properties p WHERE p.id = $1
+       AND NOT EXISTS (SELECT 1 FROM tenancies t WHERE t.property_id = p.id)
+       AND NOT EXISTS (SELECT 1 FROM issues i WHERE i.property_id = p.id)`,
+    [id],
+  );
+  if (rowCount) return;
+  const { tenants, issues } = await one(
+    `SELECT (SELECT count(*) FROM tenancies WHERE property_id = $1)::int AS tenants,
+            (SELECT count(*) FROM issues WHERE property_id = $1)::int AS issues`,
+    [id],
+  );
+  if (issues) throw conflict(`this property has ${issues} issue${issues === 1 ? "" : "s"} on record, so it can't be deleted: its history is kept`);
+  if (tenants) throw conflict(`remove the ${tenants} tenant${tenants === 1 ? "" : "s"} linked to this property first`);
 }
 
 /** New join code: anyone holding the old one can no longer join. Existing tenants stay. */

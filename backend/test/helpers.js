@@ -85,7 +85,11 @@ export const fakeGeocoder = {
   },
 };
 
-export function startServer() {
+/**
+ * @param {{ assistantModel?: object|null, assistantTimeoutMs?: number }} options
+ *   assistantModel: a fake AI model for the report check; null (default) = rules only.
+ */
+export function startServer({ assistantModel = null, assistantTimeoutMs } = {}) {
   const ctx = { baseUrl: null };
   let server;
   // Start right away rather than in a before() hook: other files' own before() hooks
@@ -94,7 +98,7 @@ export function startServer() {
   const ready = dbReady.then(
     () =>
       new Promise((resolve) => {
-        const app = createApp({ geocoder: fakeGeocoder, logError: () => {} });
+        const app = createApp({ geocoder: fakeGeocoder, assistantModel, assistantTimeoutMs, logError: () => {} });
         server = app.listen(0, () => {
           ctx.baseUrl = `http://127.0.0.1:${server.address().port}/api`;
           resolve();

@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api, problemKind } from "../api.js";
 import { useApi } from "../useApi.js";
 import { ErrorMessage, ErrorSummary, Field, Skeleton, useFocusFirstInvalid } from "../components/Status.jsx";
 import PhotoPicker from "../components/PhotoPicker.jsx";
+import { ReportCheckProgress, ReportCheckReview } from "../components/ReportCheck.jsx";
 import { CATEGORY_LABELS, propertyName, URGENCY_HINTS, URGENCY_LABELS } from "../labels.js";
 
 // API field name -> the label the user sees, in the order the fields appear on the form
@@ -47,6 +48,12 @@ export default function NewIssuePage() {
   // every attempt at THIS report, so if a response is lost and the user presses Send
   // again, the server returns the issue it already created instead of a duplicate.
   const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
+  // The report check (decision record 0005) runs when Send is pressed, once per version of
+  // the report: `checked` is the report it last looked at, `review` what it found.
+  const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState(null);
+  const [review, setReview] = useState(null);
+  const stopCheck = useRef(null);
   useFocusFirstInvalid(error, Object.keys(FIELD_LABELS));
 
   if (homes.error) return <ErrorMessage error={homes.error} title="Couldn't load your homes" onRetry={homes.reload} />;
@@ -58,22 +65,65 @@ export default function NewIssuePage() {
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
   const fieldErrors = error?.fieldErrors ?? {};
 
+  // No validation in the browser (the form has noValidate): the API checks the report
+  // against the contract and lists every problem, which we show next to each field.
+  // Unchosen drop-downs are left out rather than sent as "", so the API reports them
+  // as missing instead of "not one of the allowed values".
+  function reportFields(changes = {}) {
+    const f = { ...form, ...changes };
+    const fields = { title: f.title.trim(), description: f.description.trim(), urgency: f.urgency };
+    if (propertyId) fields.propertyId = Number(propertyId);
+    if (f.category) fields.category = f.category;
+    return fields;
+  }
+  const sameReport = (a, b) => b !== null && JSON.stringify(a) === JSON.stringify(b);
+
   async function onSubmit(e) {
     e.preventDefault();
+    setError(null);
+    const fields = reportFields();
+    if (!sameReport(fields, checked)) {
+      const result = await runCheck(fields);
+      if (result?.suggestions.length) {
+        setReview(result);
+        return; // the tenant decides what to do with the suggestions
+      }
+    }
+    await send(fields);
+  }
+
+  /** The check's result, or null if it was skipped or failed: it must never stop a report. */
+  async function runCheck(fields) {
+    const controller = new AbortController();
+    stopCheck.current = controller;
+    setChecking(true);
+    try {
+      const result = await api.checkReport(fields, { signal: controller.signal });
+      setChecked(fields);
+      return result;
+    } catch {
+      return null; // skipped, the server is unreachable, or the form is incomplete (Send will show why)
+    } finally {
+      stopCheck.current = null;
+      setChecking(false);
+    }
+  }
+
+  function applyUrgency(urgency) {
+    setForm({ ...form, urgency });
+    setChecked(reportFields({ urgency })); // the tenant has seen the check: no need to run it again
+    setReview({ ...review, suggestions: review.suggestions.filter((s) => s.kind !== "urgency") });
+  }
+
+  async function send(fields) {
     setBusy(true);
     setError(null);
-    // No validation in the browser (the form has noValidate): the API checks the report
-    // against the contract and lists every problem, which we show next to each field.
-    // Unchosen drop-downs are left out rather than sent as "", so the API reports them
-    // as missing instead of "not one of the allowed values".
-    const fields = { title: form.title.trim(), description: form.description.trim(), urgency: form.urgency };
-    if (propertyId) fields.propertyId = Number(propertyId);
-    if (form.category) fields.category = form.category;
     try {
       const { issue, replayed } = await api.reportIssue(fields, photos, { idempotencyKey });
       setIdempotencyKey(newIdempotencyKey()); // done: a further report is a new action
       navigate(`/issues/${issue.id}`, { state: { justReported: true, replayed } });
     } catch (err) {
+      setReview(null);
       setError(err);
       setBusy(false);
       // When to make a new key:
@@ -100,7 +150,7 @@ export default function NewIssuePage() {
       </div>
 
       <form className="form stack" onSubmit={onSubmit} noValidate>
-        <fieldset disabled={busy} className="stack">
+        <fieldset disabled={busy || checking || Boolean(review)} className="stack">
           {myHomes.length > 1 && (
             <Field label="Home" id="propertyId" error={fieldErrors.propertyId}>
               <select id="propertyId" aria-required="true" value={propertyId} onChange={set("propertyId")}>
@@ -171,11 +221,23 @@ export default function NewIssuePage() {
             Your report may or may not have reached the server. It's safe to press Send again: it won't be filed twice.
           </p>
         )}
-        <div className="form__actions">
-          <button type="submit" disabled={busy}>
-            {busy ? (photos.length ? "Uploading photos…" : "Sending…") : error?.isRetryable ? "Send again" : "Send to landlord"}
-          </button>
-        </div>
+        {checking && <ReportCheckProgress onSkip={() => stopCheck.current?.abort()} />}
+        {review && (
+          <ReportCheckReview
+            result={review}
+            busy={busy}
+            onApplyUrgency={applyUrgency}
+            onSend={() => send(reportFields())}
+            onEdit={() => setReview(null)}
+          />
+        )}
+        {!checking && !review && (
+          <div className="form__actions">
+            <button type="submit" disabled={busy}>
+              {busy ? (photos.length ? "Uploading photos…" : "Sending…") : error?.isRetryable ? "Send again" : "Send to landlord"}
+            </button>
+          </div>
+        )}
       </form>
     </>
   );

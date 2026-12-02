@@ -159,7 +159,10 @@ export const api = {
   listProperties: (params, opts) => get(`/properties${query(params)}`, opts),
   getProperty: (id, opts) => get(`/properties/${encodeURIComponent(id)}`, opts),
   addProperty: (body) => send("POST", "/properties", body),
-  renameProperty: (id, label) => send("PATCH", `/properties/${id}`, { label }),
+  /** changes: { label?, address? }; a new address is looked up on the map again (decision record 0006) */
+  updateProperty: (id, changes) => send("PATCH", `/properties/${id}`, changes),
+  /** Only works while the property has no tenants and no issues: otherwise a 409 says why. */
+  deleteProperty: (id) => send("DELETE", `/properties/${id}`),
   rotateJoinCode: (id) => send("POST", `/properties/${id}/join-code`),
   retryGeocode: (id) => send("POST", `/properties/${id}/geocode`),
   removeTenant: (propertyId, tenantId) => send("DELETE", `/properties/${propertyId}/tenants/${tenantId}`),
@@ -183,6 +186,14 @@ export const api = {
     });
     return { issue: data, replayed: headers.get("Idempotent-Replayed") === "true" };
   },
+  /**
+   * The report check (decision record 0005): suggestions for a report before it's sent.
+   * Same fields as reportIssue, no photos; changes nothing. Can take tens of seconds when
+   * the AI runs, so pass a `signal` to let the tenant skip it.
+   * Resolves to { checkedBy, suggestions, steps }.
+   */
+  checkReport: async (fields, { signal } = {}) =>
+    (await request("/assistant/report-check", { method: "POST", body: fields, signal })).data,
   /** visibility "internal" = private landlord-worker note, hidden from the tenant. */
   comment: (id, body, photos = [], visibility = "shared") => {
     const fields = { ...(body ? { body } : {}), visibility };

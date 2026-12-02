@@ -17,6 +17,7 @@ import NotFoundPage from "./pages/NotFoundPage.jsx";
 const DashboardPage = lazy(() => import("./pages/DashboardPage.jsx"));
 const PropertiesPage = lazy(() => import("./pages/PropertiesPage.jsx"));
 const AddPropertyPage = lazy(() => import("./pages/PropertiesPage.jsx").then((m) => ({ default: m.AddPropertyPage })));
+const EditPropertyPage = lazy(() => import("./pages/PropertiesPage.jsx").then((m) => ({ default: m.EditPropertyPage })));
 const JoinPropertyPage = lazy(() => import("./pages/PropertiesPage.jsx").then((m) => ({ default: m.JoinPropertyPage })));
 const PropertyDetailPage = lazy(() => import("./pages/PropertyDetailPage.jsx"));
 const IssuesPage = lazy(() => import("./pages/IssuesPage.jsx"));
@@ -101,6 +102,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/properties" element={authed(<PropertiesPage />)} />
           <Route path="/properties/new" element={authed(<AddPropertyPage />, "landlord")} />
+          <Route path="/properties/:id/edit" element={authed(<EditPropertyPage />, "landlord")} />
           <Route path="/properties/:id" element={authed(<PropertyDetailPage />)} />
           <Route path="/join" element={authed(<JoinPropertyPage />, "tenant")} />
           <Route path="/issues" element={authed(<IssuesPage />)} />

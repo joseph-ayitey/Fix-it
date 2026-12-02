@@ -257,7 +257,7 @@ All of these came from real calls during development:
 ## API: the contract is `openapi.yaml`
 
 **[`openapi.yaml`](openapi.yaml) (OpenAPI 3.1) is the source of truth** for every endpoint,
-field, status code and error: 33 operations. It was written *before* the code (week 3),
+field, status code and error: 35 operations. It was written *before* the code (week 3),
 and the code is held to it:
 - **requests:** `express-openapi-validator` checks every request before any route runs,
   so a wrong or unknown field is a `400` that lists each problem;
@@ -309,7 +309,7 @@ docker compose up -d db   # tests use the real PostgreSQL
 npm test
 ```
 
-91 tests. Each test file gets its own temporary Postgres schema, migrated from scratch and
+106 tests. Each test file gets its own temporary Postgres schema, migrated from scratch and
 dropped afterwards, so tests use the real SQL, never touch your data, and run in parallel.
 OpenStreetMap is replaced by a fake, so tests make no network calls. They cover:
 - the API client (retries, timeouts, rate limit, parsing);

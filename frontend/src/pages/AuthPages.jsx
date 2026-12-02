@@ -43,7 +43,7 @@ export function LoginPage() {
 
   return (
     <div className="auth-card">
-      <h1>Sign in to FixIt</h1>
+      <h1>Welcome Back to FixIt</h1>
       <form onSubmit={onSubmit} className="stack" noValidate>
         <Field label="Email" id="email" error={fieldErrors.email}>
           <input id="email" type="email" aria-required="true" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />

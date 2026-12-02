@@ -43,7 +43,7 @@ describe("signing in", () => {
 
     expect(await screen.findByRole("heading", { name: "Home repairs, sorted." })).toBeInTheDocument();
     await user.click(screen.getAllByRole("link", { name: "Sign in" })[0]);
-    expect(await screen.findByRole("heading", { name: "Sign in to FixIt" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Welcome Back to FixIt" })).toBeInTheDocument();
     await user.type(screen.getByLabelText("Email"), "landlord@fixit.test");
     await user.type(screen.getByLabelText("Password"), "password123");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
@@ -97,7 +97,7 @@ describe("tenant", () => {
     renderApp("/");
 
     await user.click(await screen.findByRole("link", { name: "Enter join code" }));
-    await user.type(screen.getByLabelText("Join code"), "abcd-2345");
+    await user.type(await screen.findByLabelText("Join code"), "abcd-2345");
     await user.click(screen.getByRole("button", { name: "Link home" }));
 
     expect(await screen.findByText(/You're linked to this home/)).toBeInTheDocument();
