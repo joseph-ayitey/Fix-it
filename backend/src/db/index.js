@@ -1,9 +1,11 @@
 // The PostgreSQL connection pool, plus small helpers the repository layer (src/models/)
 // uses. Nothing outside src/db and src/models talks to the database.
 //
-// Connection settings come from the standard PG* environment variables (.env):
-// PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD. Tests also set PGOPTIONS to give each
-// test file its own Postgres schema (see test/helpers.js).
+// Connection settings: DATABASE_URL if it's set (a hosted database such as Neon gives you
+// one connection string; its ?sslmode=require turns on encryption), otherwise the
+// standard PG* variables from .env: PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD.
+// Tests also set PGOPTIONS to give each test file its own Postgres schema (see
+// test/helpers.js).
 
 import pg from "pg";
 import { migrate } from "./migrate.js";
@@ -13,19 +15,36 @@ let ready;
 
 export function getPool() {
   if (!pool) {
+    const { DATABASE_URL } = process.env;
     pool = new pg.Pool({
-      host: process.env.PGHOST,
-      port: Number(process.env.PGPORT ?? 5432),
-      database: process.env.PGDATABASE,
-      user: process.env.PGUSER,
-      password: process.env.PGPASSWORD,
+      ...(DATABASE_URL
+        ? { connectionString: DATABASE_URL }
+        : {
+            host: process.env.PGHOST,
+            port: Number(process.env.PGPORT ?? 5432),
+            database: process.env.PGDATABASE,
+            user: process.env.PGUSER,
+            password: process.env.PGPASSWORD,
+          }),
       options: process.env.PGOPTIONS,
-      max: 10,
+      max: Number(process.env.PG_POOL_MAX) || 10,
     });
     // An idle connection dropping (e.g. the database restarting) must not crash the API.
     pool.on("error", (err) => console.error(`Postgres connection error: ${err.message}`));
   }
   return pool;
+}
+
+/** Where the database is, for messages: user@host:port/database, never the password. */
+export function describeDatabase() {
+  const { DATABASE_URL, PGUSER, PGHOST, PGPORT = "5432", PGDATABASE } = process.env;
+  if (!DATABASE_URL) return `${PGUSER}@${PGHOST}:${PGPORT}/${PGDATABASE}`;
+  try {
+    const url = new URL(DATABASE_URL);
+    return `${decodeURIComponent(url.username)}@${url.host}${url.pathname}`;
+  } catch {
+    return "DATABASE_URL (not a valid URL)";
+  }
 }
 
 /**

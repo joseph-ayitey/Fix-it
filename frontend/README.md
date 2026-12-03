@@ -106,7 +106,7 @@ and marks signed-in pages `noindex`.
 npm test
 ```
 
-72 tests in jsdom, with `fetch` faked (in the contract's shapes: `{ items, page }` collections and
+75 tests in jsdom, with `fetch` faked (in the contract's shapes: `{ items, page }` collections and
 Problem Details errors) so no backend is needed. They cover:
 - the API client (token header, Problem Details and field errors, sign-out on 401, unreachable server,
   split team endpoints, Idempotency-Key and Idempotent-Replayed)

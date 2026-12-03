@@ -168,7 +168,7 @@ decision:
 | `issues` | reported problems + who confirmed the fix | `id`; FKs to property, reporter, assigned worker; CHECKs on category/urgency/status |
 | `job_offers` | landlord → worker offers and answers | `id`; FKs; **at most one `pending` offer per issue** (unique partial index) |
 | `issue_events` | the append-only timeline; `visibility` = `shared` or `internal` (landlord + worker only) | `id`; FK `issue_id` |
-| `issue_photos` | photo metadata (files on disk) | `id`; FKs to issue and event |
+| `issue_photos` | photos (image bytes in `data`; older ones as files on disk) | `id`; FKs to issue and event |
 | `idempotency_keys` | remembered `Idempotency-Key`s and their responses (24 h) | PK `(user_id, key)` |
 
 Type choices:
@@ -309,7 +309,7 @@ docker compose up -d db   # tests use the real PostgreSQL
 npm test
 ```
 
-111 tests. Each test file gets its own temporary Postgres schema, migrated from scratch and
+113 tests. Each test file gets its own temporary Postgres schema, migrated from scratch and
 dropped afterwards, so tests use the real SQL, never touch your data, and run in parallel.
 OpenStreetMap is replaced by a fake, so tests make no network calls. They cover:
 - the API client (retries, timeouts, rate limit, parsing);
@@ -331,8 +331,8 @@ docker compose --profile app up -d --build   # API on :3000 (stop `npm run dev` 
 docker compose exec api node scripts/import.js
 ```
 
-The API applies migrations itself on startup. Photos go in the `fixit_uploads` volume, and
-the database in `fixit_postgres`. `docker compose down` keeps both, and
+The API applies migrations itself on startup. The database goes in the `fixit_postgres`
+volume (photos included), and photos from before migration 004 in `fixit_uploads`. `docker compose down` keeps both, and
 `docker compose down -v` deletes them.
 
 ## Troubleshooting

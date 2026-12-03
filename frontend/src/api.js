@@ -3,6 +3,8 @@
 // signals a sign-out when the server says the token is no longer valid.
 // Every path, query parameter and body here follows backend/openapi.yaml (the contract).
 
+import { MAX_UPLOAD_BYTES, shrinkPhoto } from "./shrinkPhoto.js";
+
 const BASE = "/api";
 const TOKEN_KEY = "fixit.token";
 
@@ -130,10 +132,18 @@ async function request(path, { method = "GET", body, signal, headers: extraHeade
 const get = async (path, opts) => (await request(path, opts)).data;
 const send = async (method, path, body) => (await request(path, { method, body })).data;
 
-function toForm(fields, files) {
+/** Fields + photos as multipart/form-data, with each photo made smaller first (shrinkPhoto.js). */
+async function toForm(fields, files) {
+  const photos = await Promise.all(files.map(shrinkPhoto));
+  const total = photos.reduce((sum, f) => sum + f.size, 0);
+  if (total > MAX_UPLOAD_BYTES) {
+    throw new Error(
+      `Your photos add up to ${(total / 1024 / 1024).toFixed(1)} MB, more than the ${MAX_UPLOAD_BYTES / 1024 / 1024} MB that can be sent at once. Remove one or two and try again.`,
+    );
+  }
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) if (v !== undefined && v !== null && v !== "") form.append(k, String(v));
-  for (const file of files) form.append("photos", file, file.name);
+  for (const file of photos) form.append("photos", file, file.name);
   return form;
 }
 
@@ -181,7 +191,7 @@ export const api = {
   reportIssue: async (fields, photos = [], { idempotencyKey } = {}) => {
     const { data, headers } = await request("/issues", {
       method: "POST",
-      body: photos.length ? toForm(fields, photos) : fields,
+      body: photos.length ? await toForm(fields, photos) : fields,
       headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
     });
     return { issue: data, replayed: headers.get("Idempotent-Replayed") === "true" };
@@ -195,9 +205,9 @@ export const api = {
   checkReport: async (fields, { signal } = {}) =>
     (await request("/assistant/report-check", { method: "POST", body: fields, signal })).data,
   /** visibility "internal" = private landlord-worker note, hidden from the tenant. */
-  comment: (id, body, photos = [], visibility = "shared") => {
+  comment: async (id, body, photos = [], visibility = "shared") => {
     const fields = { ...(body ? { body } : {}), visibility };
-    return send("POST", `/issues/${id}/comments`, photos.length ? toForm(fields, photos) : fields);
+    return send("POST", `/issues/${id}/comments`, photos.length ? await toForm(fields, photos) : fields);
   },
   confirmFix: (id, note) => send("POST", `/issues/${id}/confirm`, note ? { note } : {}),
   /** Photos need the auth header, so <img src> can't load them directly: fetch as a blob. */

@@ -30,6 +30,8 @@ FIX-IT/
 ├── scripts/                   check-all.mjs (every pre-push check), pre-push-agent.sh
 ├── .claude/agents/            pre-push-checker.md: the developer agent (Claude Code)
 ├── .mcp.json                  registers the FixIt MCP server for Claude Code
+├── vercel.json                how Vercel builds and serves FixIt (see Deploying)
+├── api/index.mjs              the Vercel function: runs the backend's Express app
 │
 ├── backend/                   Node.js + Express API (port 3000)
 │   ├── openapi.yaml           THE API CONTRACT (OpenAPI 3.1), enforced by the server
@@ -105,6 +107,11 @@ recorded in [docs/decisions/](docs/decisions/README.md).
   running locally in Docker, with a ready-made dashboard. Off unless you turn it on; see
   [Telemetry](#telemetry-optional) below and
   [decision record 0008](docs/decisions/0008-opentelemetry-grafana.md).
+- **Deploy** (advanced option): the website and API on Vercel, the database on Neon, both
+  on free plans. Photos are stored in the database and made smaller in the browser before
+  upload, since Vercel keeps no files and limits request size. See
+  [Deploying](#deploying-vercel--neon) below and
+  [decision record 0009](docs/decisions/0009-deploy-vercel-neon.md).
 
 **Week 1 hand-in:** the API choice, how to run it, the schema and what was surprising in
 the data are all in **[backend/README.md](backend/README.md)**, which starts with a table
@@ -155,8 +162,8 @@ cd backend && npx @redocly/cli lint openapi.yaml   # or from backend/ (same rule
 ## Tests
 
 ```bash
-cd backend && npm test     # 111 tests against real PostgreSQL (needs `docker compose up -d db`)
-cd frontend && npm test    # 72 tests, offline (jsdom, fake fetch)
+cd backend && npm test     # 113 tests against real PostgreSQL (needs `docker compose up -d db`)
+cd frontend && npm test    # 75 tests, offline (jsdom, fake fetch)
 cd mcp && npm test         # 11 tests, offline (real MCP client, fake API)
 ```
 
@@ -180,6 +187,47 @@ lets you search traces, and Explore → Prometheus the metrics (`fixit_issues_re
 
 To turn it off, comment the line in `.env` again; `docker compose stop telemetry` stops
 Grafana. The image is large (over 1 GB) and needs about 1 GB of memory while running.
+
+## Deploying (Vercel + Neon)
+
+The website and the API run as one Vercel project (`vercel.json`, `api/index.mjs`), and
+the database is a Neon PostgreSQL, both on free plans. Why it's built this way:
+[decision record 0009](docs/decisions/0009-deploy-vercel-neon.md).
+
+**1. Database (Neon).** Create a project, in the region **AWS Europe Central 1
+(Frankfurt)**, close to Vercel's `fra1` region set in `vercel.json`. On the project page,
+click **Connect**, turn **Connection pooling off**, and copy the connection string
+(`postgresql://…?sslmode=require`). Keep it secret: it contains the password.
+
+**2. Demo data.** From your computer, run the seed script against Neon once. The first
+connection also creates all the tables:
+
+```bash
+cd backend
+DATABASE_URL='postgresql://…?sslmode=require' npm run seed
+```
+
+**3. Website + API (Vercel).** Add New → Project → import this GitHub repository. Leave
+the root directory and framework settings as they are (`vercel.json` sets them). Under
+**Environment Variables** add:
+
+| Name | Value |
+| --- | --- |
+| `DATABASE_URL` | the Neon connection string from step 1 |
+| `JWT_SECRET` | a new random secret: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `ASSISTANT_MODEL` | `off` (Ollama isn't available online; the built-in rules check reports) |
+| `NOMINATIM_USER_AGENT` | `fixit-course-project/1.0` (map locations; leave out to turn them off) |
+| `GEOCODE_LANGUAGE` | `en` |
+| `PG_POOL_MAX` | `3` |
+
+Then **Deploy**. Every push to `main` deploys again. Check
+`https://<your-project>.vercel.app/api/health`; it should say `"database":"up"`.
+
+**Good to know:**
+- The demo accounts (`password123`) work for anyone with the link: put only fake data in.
+- No AI report check online (the rules answer instead), and no telemetry.
+- Neon's free database sleeps when idle, so the first request after a quiet period takes
+  a second or two longer.
 
 ## What's next: roadmap
 

@@ -26,7 +26,7 @@
 import { iso, many, one, params, query, transaction } from "../db/index.js";
 import { decodeCursor, DEFAULT_LIMIT, toPage } from "../utils/pagination.js";
 import { badRequest, conflict, forbidden, notFound } from "../utils/errors.js";
-import { photoFilePath, removePhotos, storePhotos } from "../utils/photos.js";
+import { checkPhotos, photoFilePath } from "../utils/photos.js";
 import { nameFor, TRADES } from "../utils/people.js";
 import { requirePropertyAccess } from "./properties.js";
 
@@ -216,7 +216,8 @@ export async function getIssueFor(viewer, id) {
 
   const photosByEvent = new Map();
   const photos = await many(
-    `SELECT ph.* FROM issue_photos ph JOIN issue_events e ON e.id = ph.event_id
+    `SELECT ph.id, ph.event_id, ph.original_name, ph.mime_type, ph.size_bytes, ph.created_at
+     FROM issue_photos ph JOIN issue_events e ON e.id = ph.event_id
      WHERE ph.issue_id = $1 ${tenantView ? "AND e.visibility = 'shared'" : ""} ORDER BY ph.id`,
     [id],
   );
@@ -279,26 +280,21 @@ export async function getIssueFor(viewer, id) {
 async function insertPhotos(client, issueId, eventId, uploaderId, stored) {
   for (const ph of stored) {
     await query(
-      `INSERT INTO issue_photos (issue_id, event_id, uploader_id, stored_name, original_name, mime_type, size_bytes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [issueId, eventId, uploaderId, ph.storedName, ph.originalName, ph.mimeType, ph.sizeBytes],
+      `INSERT INTO issue_photos (issue_id, event_id, uploader_id, stored_name, original_name, mime_type, size_bytes, data)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [issueId, eventId, uploaderId, ph.storedName, ph.originalName, ph.mimeType, ph.sizeBytes, ph.data],
       client,
     );
   }
 }
 
 /**
- * Write the photo files, then run the database work in a transaction. If the database
- * part fails, the files are deleted again so nothing is orphaned on disk.
+ * Check the photos, then run the database work in a transaction. The photos are saved
+ * in that same transaction, so they're stored together with the issue or not at all.
  */
 async function withStoredPhotos(files, dbWork) {
-  const stored = await storePhotos(files);
-  try {
-    return await transaction((client) => dbWork(client, stored));
-  } catch (err) {
-    await removePhotos(stored);
-    throw err;
-  }
+  const stored = checkPhotos(files);
+  return transaction((client) => dbWork(client, stored));
 }
 
 /** @param {Array} photoFiles multer files (may be empty); attached to the 'reported' event */
@@ -357,7 +353,13 @@ export async function getPhotoFor(viewer, issueId, photoId) {
     [photoId, issueId],
   );
   if (!ph || !seesVisibility(viewer, ph.visibility)) throw notFound("photo not found");
-  return { path: photoFilePath(ph.stored_name), mimeType: ph.mime_type, originalName: ph.original_name };
+  // `data` is the image itself; photos from before migration 004 are files on disk instead.
+  return {
+    data: ph.data,
+    path: ph.data ? null : photoFilePath(ph.stored_name),
+    mimeType: ph.mime_type,
+    originalName: ph.original_name,
+  };
 }
 
 export async function changeStatus(viewer, id, { status, note }) {

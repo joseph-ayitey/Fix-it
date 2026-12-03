@@ -21,9 +21,8 @@ flowchart LR
     subgraph Laptop["Your machine"]
         Vite["Vite dev server :5173<br/>forwards /api"]
         API["Express API :3000<br/>backend/src"]
-        Files[("Photo files<br/>backend/data/uploads")]
         subgraph Docker["Docker"]
-            DB[("PostgreSQL 16<br/>:5433")]
+            DB[("PostgreSQL 16<br/>:5433<br/>(photos included)")]
         end
     end
 
@@ -34,7 +33,6 @@ flowchart LR
     W --> UI
     UI -->|"/api/... + token"| Vite --> API
     API -->|SQL| DB
-    API -->|read / write| Files
     API -->|"address → coordinates<br/>(max 1 request/second)"| OSM
 ```
 
@@ -254,7 +252,7 @@ flowchart LR
 | **Atomic changes**: every status change and its timeline entry in one transaction; `FOR UPDATE` row locks stop two people "closing" an issue at once | models/issues.js |
 | **Access rules written once**, as SQL (`visibleTo`), and other people's data is a 404, not a 403 | models/issues.js, models/properties.js |
 | **Resilient external API use**: timeouts, retries with backoff, 1 req/s, no retry on 403, a failed lookup never blocks adding a property | utils/geocode.js |
-| **Careful uploads**: real file type checked from bytes, random file names, files cleaned up if the database write fails, photos only served to people allowed to see them | utils/photos.js |
+| **Careful uploads**: real file type checked from bytes, random stored names, photos saved in the same transaction as their issue, only served to people allowed to see them | utils/photos.js |
 | **Tests against real PostgreSQL**, each file in a throwaway schema | backend/test/helpers.js |
 | **Secrets out of git**, `.env.example` documents them | .gitignore |
 

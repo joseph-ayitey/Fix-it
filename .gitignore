@@ -22,3 +22,6 @@ backend/api-docs.html
 
 # Output of scripts/check-all.mjs
 .check-logs/
+
+# Vercel CLI project link (if you use `vercel` locally)
+.vercel/

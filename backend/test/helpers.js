@@ -4,7 +4,7 @@
 //   - its own empty PostgreSQL schema in the real Docker database, with the real
 //     migrations applied and dropped again afterwards. Tests use real Postgres, so they
 //     test the real SQL, never touch your data, and can run in parallel;
-//   - a throwaway folder for uploaded photos;
+//   - a throwaway folder for photos saved on disk (only photos from before migration 004);
 //   - a fake geocoder, so tests never call OpenStreetMap;
 //   - helpers to start the API and call it.
 //
@@ -21,6 +21,9 @@ import { createApp } from "../src/server.js";
 import { closeDb, initDb } from "../src/db/index.js";
 
 process.env.JWT_SECRET = "test-secret-test-secret-test-secret-123456";
+// Tests always use the local Docker database (PG* in .env), never a hosted one that a
+// DATABASE_URL in .env or the shell might point to.
+delete process.env.DATABASE_URL;
 
 // Every connection the app opens in this process uses the private schema.
 export const testSchema = `test_${process.pid}_${randomBytes(3).toString("hex")}`;
@@ -55,7 +58,7 @@ export function useTestDatabase() {
   });
   return dbReady;
 }
-// Uploaded photos go to a throwaway folder per test file, removed afterwards.
+// Old-style photo files (before migration 004) go to a throwaway folder, removed afterwards.
 export const uploadDir = mkdtempSync(path.join(tmpdir(), "fixit-test-uploads-"));
 process.env.UPLOAD_DIR = uploadDir;
 

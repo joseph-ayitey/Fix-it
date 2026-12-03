@@ -97,6 +97,7 @@ router.get("/:issueId/photos/:photoId", async (req, res) => {
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'",
   });
+  if (photo.data) return res.type(photo.mimeType).send(photo.data);
   res.type(photo.mimeType).sendFile(photo.path, (err) => {
     if (err && !res.headersSent) {
       res.status(404).type("application/problem+json").send(JSON.stringify(problem(404, { detail: "the photo file is missing" })));

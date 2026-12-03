@@ -1,7 +1,9 @@
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { startServer, TINY_PNG, uploadDir } from "./helpers.js";
+import { many, one, query } from "../src/db/index.js";
 
 const ctx = startServer();
 
@@ -23,7 +25,7 @@ before(async () => {
   ISSUE_FIELDS.propertyId = property.id;
 });
 
-const filesOnDisk = () => readdirSync(uploadDir).length;
+const photosSaved = async () => (await one("SELECT count(*)::int AS n FROM issue_photos")).n;
 
 test("a tenant reports an issue with photos; they're attached to the 'reported' event", async () => {
   const res = await ctx.upload("/issues", {
@@ -59,7 +61,7 @@ test("both the tenant and the landlord can download the photo; nobody else can",
 });
 
 test("a file that only pretends to be an image is rejected, and nothing is saved", async () => {
-  const before = filesOnDisk();
+  const before = await photosSaved();
   const res = await ctx.upload("/issues", {
     token: tenant.token,
     fields: { ...ISSUE_FIELDS, title: "Sneaky upload" },
@@ -71,14 +73,14 @@ test("a file that only pretends to be an image is rejected, and nothing is saved
   assert.equal(res.status, 400);
   assert.match(res.body.detail, /evil\.png/);
   assert.deepEqual(res.body.errors.map((e) => e.field), ["photos"], "the contract's field name for photo problems");
-  assert.equal(filesOnDisk(), before, "the valid photo in the same request must not be left on disk either");
+  assert.equal(await photosSaved(), before, "the valid photo in the same request must not be saved either");
 
   const list = await ctx.api("GET", "/issues", { token: tenant.token });
   assert.ok(!list.body.items.some((i) => i.title === "Sneaky upload"), "the issue must not be created");
 });
 
 test("too many photos is a clear 400; an invalid report stores no files", async () => {
-  const before = filesOnDisk();
+  const before = await photosSaved();
   const six = Array.from({ length: 6 }, () => ({ data: TINY_PNG }));
   const tooMany = await ctx.upload("/issues", { token: tenant.token, fields: ISSUE_FIELDS, files: six });
   assert.equal(tooMany.status, 400);
@@ -87,7 +89,7 @@ test("too many photos is a clear 400; an invalid report stores no files", async 
 
   const badFields = await ctx.upload("/issues", { token: tenant.token, fields: { ...ISSUE_FIELDS, category: "nope" }, files: [{ data: TINY_PNG }] });
   assert.equal(badFields.status, 400);
-  assert.equal(filesOnDisk(), before);
+  assert.equal(await photosSaved(), before);
 });
 
 test("a photo larger than 8 MB gets a 413", async () => {
@@ -127,5 +129,26 @@ test("uploaded filenames can't be used for path tricks", async () => {
   });
   assert.equal(res.status, 201);
   assert.equal(res.body.events[0].photos[0].originalName, "passwd.png");
-  assert.ok(readdirSync(uploadDir).every((f) => /^[0-9a-f]{32}\.(png|jpg|webp|gif)$/.test(f)));
+  const names = await many("SELECT stored_name FROM issue_photos");
+  assert.ok(names.every((r) => /^[0-9a-f]{32}\.(png|jpg|webp|gif)$/.test(r.stored_name)));
+});
+
+test("photos are stored in the database, so the server keeps no files", async () => {
+  const res = await ctx.upload("/issues", { token: tenant.token, fields: ISSUE_FIELDS, files: [{ name: "leak.png", data: TINY_PNG }] });
+  const { data } = await one("SELECT data FROM issue_photos WHERE id = $1", [res.body.events[0].photos[0].id]);
+  assert.ok(data.equals(TINY_PNG));
+});
+
+test("a photo saved on disk before migration 004 is still served", async () => {
+  const res = await ctx.upload("/issues", { token: tenant.token, fields: ISSUE_FIELDS, files: [{ name: "old.png", data: TINY_PNG }] });
+  const photo = res.body.events[0].photos[0];
+  // Turn it into an "old" photo: bytes on disk, none in the database.
+  const storedName = "0123456789abcdef0123456789abcdef.png";
+  mkdirSync(uploadDir, { recursive: true });
+  writeFileSync(path.join(uploadDir, storedName), TINY_PNG);
+  await query("UPDATE issue_photos SET data = NULL, stored_name = $2 WHERE id = $1", [photo.id, storedName]);
+
+  const served = await ctx.raw(photo.url, { token: tenant.token });
+  assert.equal(served.status, 200);
+  assert.ok(served.bytes.equals(TINY_PNG));
 });

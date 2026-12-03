@@ -16,7 +16,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { acceptPhotos, describeMulterError } from "./utils/photos.js";
 import { fieldErrorsFromValidator, problem } from "./utils/problems.js";
-import { initDb, closeDb } from "./db/index.js";
+import { initDb, closeDb, describeDatabase } from "./db/index.js";
 import { NominatimClient, noGeocoder } from "./utils/geocode.js";
 import { assertTokenConfig } from "./utils/token.js";
 import healthRouter from "./routes/health.js";
@@ -127,8 +127,36 @@ export function createApp({
   return app;
 }
 
+/**
+ * The app as configured by the environment (.env locally, project settings on Vercel):
+ * OpenStreetMap geocoding if NOMINATIM_USER_AGENT is set, the report check's AI model
+ * (decision record 0005) unless ASSISTANT_MODEL=off. Used by main() below and by the
+ * Vercel entry point (api/index.mjs at the repository root, decision record 0009).
+ */
+export function appFromEnv({ log = console } = {}) {
+  const { NOMINATIM_USER_AGENT, GEOCODE_LANGUAGE = "en" } = process.env;
+
+  let geocoder = noGeocoder;
+  if (NOMINATIM_USER_AGENT) {
+    // ONE client per process: its rate limiter must be shared by every request.
+    geocoder = new NominatimClient({ userAgent: NOMINATIM_USER_AGENT, language: GEOCODE_LANGUAGE });
+  } else {
+    log.warn("NOMINATIM_USER_AGENT not set: properties will be saved without map locations.");
+  }
+
+  const assistantModel = modelFromEnv();
+  const assistantTimeoutMs = Number(process.env.ASSISTANT_TIMEOUT_MS) || undefined;
+  log.log(
+    assistantModel
+      ? `Report check: AI model ${assistantModel.name}, with the built-in rules as fallback.`
+      : "Report check: built-in rules only (ASSISTANT_MODEL=off).",
+  );
+
+  return createApp({ geocoder, assistantModel, assistantTimeoutMs });
+}
+
 async function main() {
-  const { PORT = "3000", NOMINATIM_USER_AGENT, GEOCODE_LANGUAGE = "en", PGHOST, PGPORT } = process.env;
+  const { PORT = "3000" } = process.env;
 
   // Fail fast with a clear message. Under `npm run dev`, a failed start is followed by
   // "Waiting for file changes before restarting...", so the line above it must say why.
@@ -139,14 +167,6 @@ async function main() {
     process.exit(1);
   }
 
-  let geocoder = noGeocoder;
-  if (NOMINATIM_USER_AGENT) {
-    // ONE client per process: its rate limiter must be shared by every request.
-    geocoder = new NominatimClient({ userAgent: NOMINATIM_USER_AGENT, language: GEOCODE_LANGUAGE });
-  } else {
-    console.warn("NOMINATIM_USER_AGENT not set: properties will be saved without map locations.");
-  }
-
   // Connect and apply pending migrations before accepting any request.
   try {
     await initDb();
@@ -154,24 +174,15 @@ async function main() {
     const unreachable = ["ECONNREFUSED", "ENOTFOUND", "ETIMEDOUT"].includes(err.code) || err.code === "57P03";
     console.error(
       unreachable
-        ? `Can't reach PostgreSQL at ${PGHOST}:${PGPORT}. Start it with \`docker compose up -d db\` in backend/.`
+        ? `Can't reach PostgreSQL at ${describeDatabase()}. Start it with \`docker compose up -d db\` in backend/.`
         : err.code === "28P01"
-          ? "PostgreSQL rejected the password in .env (PGPASSWORD). See the README's troubleshooting section."
+          ? `PostgreSQL rejected the password in ${process.env.DATABASE_URL ? "DATABASE_URL" : ".env (PGPASSWORD)"}. See the README's troubleshooting section.`
           : `Database setup failed: ${err.message}`,
     );
     process.exit(1);
   }
 
-  // The report check's AI model (decision record 0005): free and local, via Ollama.
-  const assistantModel = modelFromEnv();
-  const assistantTimeoutMs = Number(process.env.ASSISTANT_TIMEOUT_MS) || undefined;
-  console.log(
-    assistantModel
-      ? `Report check: AI model ${assistantModel.name}, with the built-in rules as fallback.`
-      : "Report check: built-in rules only (ASSISTANT_MODEL=off).",
-  );
-
-  const app = createApp({ geocoder, assistantModel, assistantTimeoutMs });
+  const app = appFromEnv();
 
   const server = app.listen(Number(PORT), () => {
     console.log(`FixIt API listening on http://localhost:${PORT}/api`);

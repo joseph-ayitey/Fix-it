@@ -1,20 +1,20 @@
 // Photo uploads for issues: a tenant's "here's the leak" picture, a landlord's "fixed it"
-// picture. Uploads go through multer (multipart/form-data) into memory, are checked, and
-// only then written to disk, so a rejected request never leaves files behind.
+// picture. Uploads go through multer (multipart/form-data) into memory and are checked
+// here; the models then save them in the database, in the same transaction as the issue
+// or comment they belong to (decision record 0009). Photos from before that change are
+// files in UPLOAD_DIR, and are still read from there.
 //
 // Safety rules:
 //   - The file type is decided by the file's own first bytes (its "magic number"), NOT
 //     by the filename or the Content-Type the browser sent; both are trivially faked.
 //     Only JPEG, PNG, WebP and GIF are accepted: formats every browser can display.
-//   - Files are stored under random names with OUR extension, so a user-supplied name
+//   - Every photo gets a random stored name with OUR extension, so a user-supplied name
 //     can never become a path ("../../server.js") or an executable type.
 //   - Photos are served only through an authenticated route that checks the viewer can
 //     see the issue (routes/issues.js), never as public static files.
 
 import multer from "multer";
 import { randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { badRequest } from "./errors.js";
@@ -68,47 +68,30 @@ function cleanOriginalName(name) {
 }
 
 /**
- * Check every uploaded file, then write them all to disk.
- * Throws 400 (and writes nothing) if any file isn't a supported image.
+ * Check every uploaded file. Throws 400 if any of them isn't a supported image.
  *
  * @param {Array<{ buffer: Buffer, originalname: string, size: number }>} files from multer
- * @returns {Promise<Array<{ storedName, originalName, mimeType, sizeBytes }>>}
+ * @returns {Array<{ storedName, originalName, mimeType, sizeBytes, data: Buffer }>}
  */
-export async function storePhotos(files = []) {
-  if (!files.length) return [];
-
-  const checked = files.map((f) => {
+export function checkPhotos(files = []) {
+  return files.map((f) => {
     const type = detectImageType(f.buffer);
     if (!type) {
       throw badRequest(`"${cleanOriginalName(f.originalname)}" isn't a JPEG, PNG, WebP or GIF image`, [
         { field: "photos", message: `"${cleanOriginalName(f.originalname)}" must be a JPEG, PNG, WebP or GIF image` },
       ]);
     }
-    return { file: f, type };
+    return {
+      storedName: `${randomBytes(16).toString("hex")}.${type.ext}`,
+      originalName: cleanOriginalName(f.originalname),
+      mimeType: type.mime,
+      sizeBytes: f.size,
+      data: f.buffer,
+    };
   });
-
-  const dir = uploadDir();
-  mkdirSync(dir, { recursive: true });
-
-  const stored = [];
-  try {
-    for (const { file, type } of checked) {
-      const storedName = `${randomBytes(16).toString("hex")}.${type.ext}`;
-      await writeFile(path.join(dir, storedName), file.buffer, { flag: "wx" });
-      stored.push({ storedName, originalName: cleanOriginalName(file.originalname), mimeType: type.mime, sizeBytes: file.size });
-    }
-  } catch (err) {
-    await removePhotos(stored);
-    throw err;
-  }
-  return stored;
 }
 
-/** Best-effort cleanup, used when the database write after storePhotos() fails. */
-export async function removePhotos(stored) {
-  await Promise.all(stored.map((p) => unlink(path.join(uploadDir(), p.storedName)).catch(() => {})));
-}
-
+/** Where a photo saved before migration 004 lives on disk. */
 export function photoFilePath(storedName) {
   return path.join(uploadDir(), path.basename(storedName));
 }

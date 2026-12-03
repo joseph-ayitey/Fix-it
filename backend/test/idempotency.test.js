@@ -2,9 +2,8 @@
 
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { startServer, TINY_PNG, uploadDir } from "./helpers.js";
+import { startServer, TINY_PNG } from "./helpers.js";
 import { one, query } from "../src/db/index.js";
 
 const ctx = startServer();
@@ -108,18 +107,18 @@ test("keys are forgotten after 24 hours", async () => {
   assert.equal(later.headers.get("idempotent-replayed"), null);
 });
 
-test("with photos: a retry stores no extra files and creates no extra issue", async () => {
+test("with photos: a retry stores no extra photos and creates no extra issue", async () => {
   const key = randomUUID();
   const fields = { propertyId: String(property.id), title: "Photo retry", description: "Black mould on the ceiling.", category: "pest" };
   const files = [{ name: "mould.png", data: TINY_PNG }];
   const first = await ctx.upload("/issues", { token: tenant.token, fields, files, headers: { "Idempotency-Key": key } });
-  const filesAfterFirst = readdirSync(uploadDir).length;
+  const photosAfterFirst = (await one("SELECT count(*)::int AS n FROM issue_photos")).n;
   const retry = await ctx.upload("/issues", { token: tenant.token, fields, files, headers: { "Idempotency-Key": key } });
 
   assert.equal(first.status, 201);
   assert.equal(retry.headers.get("idempotent-replayed"), "true");
   assert.equal(retry.body.id, first.body.id);
-  assert.equal(readdirSync(uploadDir).length, filesAfterFirst, "no duplicate photo files");
+  assert.equal((await one("SELECT count(*)::int AS n FROM issue_photos")).n, photosAfterFirst, "no duplicate photos");
 });
 
 test("without a key, POST stays a normal create; a malformed key is rejected by the contract", async () => {
