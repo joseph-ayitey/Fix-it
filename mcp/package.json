@@ -1,0 +1,21 @@
+{
+  "name": "fixit-mcp",
+  "version": "1.0.0",
+  "description": "MCP server for FixIt: lets an AI assistant (Claude Desktop, Claude Code) work with FixIt through its REST API, as a signed-in user.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "fixit-mcp": "src/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  }
+}

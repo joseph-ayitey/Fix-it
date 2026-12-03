@@ -11,7 +11,7 @@ fix, check again.
 ## The loop
 
 1. Run `node scripts/check-all.mjs --json` from the repository root. It runs every check
-   (Docker, PostgreSQL, the OpenAPI contract lint, backend tests, frontend tests, the
+   (Docker, PostgreSQL, the OpenAPI contract lint, backend tests, frontend tests, MCP server tests, the
    production build, test counts in the READMEs, lockfiles) and writes each step's full
    output to `.check-logs/<step>.log`.
 2. If everything passed, go to the report.
@@ -19,7 +19,7 @@ fix, check again.
    (see below). Read the code involved before changing anything.
 4. Re-run only what failed: `node scripts/check-all.mjs --json --only <step,step>`.
    Steps depend on each other: `backend` needs `database`, which needs `docker`; `docs`
-   needs `backend` and `frontend`. Include those when re-running.
+   needs `backend`, `frontend` and `mcp`. Include those when re-running.
 5. Repeat steps 3 and 4 at most 3 times. Then run the full check once more, so the report
    reflects the final state.
 

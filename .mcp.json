@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "fixit": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "exec node \"$(git rev-parse --show-toplevel)/mcp/src/index.js\""
+      ],
+      "env": {
+        "FIXIT_API_URL": "${FIXIT_API_URL:-http://localhost:3000/api}",
+        "FIXIT_EMAIL": "${FIXIT_EMAIL:-landlord@fixit.test}",
+        "FIXIT_PASSWORD": "${FIXIT_PASSWORD:-password123}"
+      }
+    }
+  }
+}

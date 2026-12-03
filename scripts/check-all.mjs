@@ -55,6 +55,8 @@ const DOC_COUNTS = [
   { file: "README.md", suite: "frontend", re: /(cd frontend && npm test\s+# )(\d+)( tests)/ },
   { file: "backend/README.md", suite: "backend", re: /(^|\n)(\d+)( tests\. )/ },
   { file: "frontend/README.md", suite: "frontend", re: /(^|\n)(\d+)( tests in jsdom)/ },
+  { file: "README.md", suite: "mcp", re: /(cd mcp && npm test\s+# )(\d+)( tests)/ },
+  { file: "mcp/README.md", suite: "mcp", re: /(^|\n)(\d+)( tests, )/ },
 ];
 
 const STEPS = [
@@ -105,6 +107,16 @@ const STEPS = [
     },
   },
   {
+    name: "mcp",
+    async run() {
+      const r = await run("mcp", "npm", ["test"], "mcp");
+      const total = lastNumber(r.output, /ℹ tests (\d+)/g);
+      const failed = lastNumber(r.output, /ℹ fail (\d+)/g);
+      const ok = r.code === 0 && failed === 0;
+      return { ok, count: total, summary: ok ? `${total} tests passed` : `${failed ?? "?"} of ${total ?? "?"} tests failed: see .check-logs/mcp.log` };
+    },
+  },
+  {
     name: "build",
     async run() {
       const r = await run("build", "npm", ["run", "build"], "frontend");
@@ -113,7 +125,7 @@ const STEPS = [
   },
   {
     name: "docs",
-    needs: ["backend", "frontend"],
+    needs: ["backend", "frontend", "mcp"],
     async run(results) {
       const wrong = [];
       for (const { file, suite, re } of DOC_COUNTS) {
@@ -129,7 +141,7 @@ const STEPS = [
   {
     name: "lockfiles",
     async run() {
-      const r = await run("lockfiles", "git", ["status", "--porcelain", "--", "backend/package-lock.json", "frontend/package-lock.json"], ".");
+      const r = await run("lockfiles", "git", ["status", "--porcelain", "--", "backend/package-lock.json", "frontend/package-lock.json", "mcp/package-lock.json"], ".");
       const changed = r.output.trim().split("\n").filter(Boolean).map((l) => l.slice(3));
       // A warning, not a failure: npm on this machine rewrites "peer" flags, which is fine to commit.
       return changed.length ? { ok: true, warning: true, summary: `Changed, not committed yet: ${changed.join(", ")}` } : { ok: true, summary: "No uncommitted lockfile changes" };

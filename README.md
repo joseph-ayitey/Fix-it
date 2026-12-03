@@ -14,6 +14,7 @@ fixit/
   backend/    Node.js + Express API, OpenStreetMap (Nominatim) client, CSV import,
               PostgreSQL schema + docker-compose.yml
   frontend/   Vite + React web app for landlords, tenants and workers
+  mcp/        MCP server: lets an AI assistant use FixIt through the API
 ```
 
 ## Project structure
@@ -28,6 +29,7 @@ FIX-IT/
 │   └── decisions/             decision records (why the API looks the way it does)
 ├── scripts/                   check-all.mjs (every pre-push check), pre-push-agent.sh
 ├── .claude/agents/            pre-push-checker.md: the developer agent (Claude Code)
+├── .mcp.json                  registers the FixIt MCP server for Claude Code
 │
 ├── backend/                   Node.js + Express API (port 3000)
 │   ├── openapi.yaml           THE API CONTRACT (OpenAPI 3.1), enforced by the server
@@ -48,16 +50,20 @@ FIX-IT/
 │   │   └── utils/             OpenStreetMap client, photos, tokens, validation, trades
 │   └── test/                  node:test, against a throwaway Postgres schema
 │
-└── frontend/                  Vite + React web app (port 5173)
-    ├── index.html
-    ├── vite.config.js         dev server; forwards /api to the backend
-    └── src/
-        ├── main.jsx, App.jsx  start-up and page routes
-        ├── api.js             the only code that calls the backend
-        ├── auth.jsx           who is signed in (one sign-in per browser tab)
-        ├── pages/             one file per screen (landing, dashboard, issues, …)
-        ├── components/        reusable pieces (map, timeline, photo picker, …)
-        └── test/              Vitest tests + helpers
+├── frontend/                  Vite + React web app (port 5173)
+│   ├── index.html
+│   ├── vite.config.js         dev server; forwards /api to the backend
+│   └── src/
+│       ├── main.jsx, App.jsx  start-up and page routes
+│       ├── api.js             the only code that calls the backend
+│       ├── auth.jsx           who is signed in (one sign-in per browser tab)
+│       ├── pages/             one file per screen (landing, dashboard, issues, …)
+│       ├── components/        reusable pieces (map, timeline, photo picker, …)
+│       └── test/              Vitest tests + helpers
+│
+└── mcp/                       MCP server for AI assistants (decision record 0007)
+    ├── src/                   index.js (stdio), server.js (the tools), api.js (API client)
+    └── test/                  node:test, real MCP client against a fake API
 ```
 
 **Diagrams and an architecture review:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -86,6 +92,11 @@ recorded in [docs/decisions/](docs/decisions/README.md).
   safely can, checks again and reports. It's a Claude Code agent
   ([`.claude/agents/pre-push-checker.md`](.claude/agents/pre-push-checker.md)) driving
   [`scripts/check-all.mjs`](scripts/check-all.mjs); it can't commit, push or read `.env`.
+- **MCP server** (advanced option): [`mcp/`](mcp/README.md) lets an AI assistant such as
+  Claude Code or Claude Desktop use FixIt: "which urgent issues have waited longest?",
+  "tell the tenant the plumber comes Thursday". Nine tools over the REST API, signed in as
+  one FixIt user, so it sees and may do exactly what that user can in the web app. Runs
+  locally, free. Why and how: [decision record 0007](docs/decisions/0007-mcp-server.md).
 
 **Week 1 hand-in:** the API choice, how to run it, the schema and what was surprising in
 the data are all in **[backend/README.md](backend/README.md)**, which starts with a table
@@ -109,6 +120,9 @@ npm run dev                 # http://localhost:3000/api
 cd frontend
 npm install
 npm run dev                 # http://localhost:5173
+
+# optional: the MCP server, for Claude Code / Claude Desktop (see mcp/README.md)
+cd mcp && npm install
 ```
 
 Open http://localhost:5173: the landing page explains how FixIt works and lets you join
@@ -135,6 +149,7 @@ cd backend && npx @redocly/cli lint openapi.yaml   # or from backend/ (same rule
 ```bash
 cd backend && npm test     # 106 tests against real PostgreSQL (needs `docker compose up -d db`)
 cd frontend && npm test    # 72 tests, offline (jsdom, fake fetch)
+cd mcp && npm test         # 11 tests, offline (real MCP client, fake API)
 ```
 
 ## What's next: roadmap
