@@ -31,10 +31,8 @@ import { nameFor, TRADES } from "../utils/people.js";
 import { requirePropertyAccess } from "./properties.js";
 
 export const CATEGORIES = ["plumbing", "electrical", "heating", "appliance", "structural", "pest", "security", "other"];
-export const URGENCIES = ["low", "normal", "urgent"];
 export const STATUSES = ["open", "in_progress", "resolved", "closed"];
 export const ACTIVE_STATUSES = ["open", "in_progress"];
-export const VISIBILITIES = ["shared", "internal"];
 export const RESOLVED_AUTO_CLOSE_DAYS = 7;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
