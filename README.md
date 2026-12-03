@@ -34,7 +34,8 @@ FIX-IT/
 ├── backend/                   Node.js + Express API (port 3000)
 │   ├── openapi.yaml           THE API CONTRACT (OpenAPI 3.1), enforced by the server
 │   ├── redocly.yaml           lint rules for the contract (npm run lint:api)
-│   ├── docker-compose.yml     PostgreSQL in Docker (+ optional API container)
+│   ├── docker-compose.yml     PostgreSQL in Docker (+ optional API and Grafana containers)
+│   ├── telemetry/             Grafana dashboard for the telemetry container
 │   ├── Dockerfile             the API as a container image
 │   ├── .env.example           settings to copy into .env (never commit .env)
 │   ├── samples/               properties.csv for `npm run import`
@@ -43,6 +44,7 @@ FIX-IT/
 │   │   ├── server.js          builds the Express app, starts it
 │   │   ├── routes/            HTTP endpoints: auth, properties, issues, offers, team, assistant, health
 │   │   ├── assistant/         the report check: agent loop, built-in rules, Ollama client
+│   │   ├── telemetry/         OpenTelemetry start-up, FixIt's own metrics and spans
 │   │   ├── middleware/        auth.js (token -> user, role), idempotency.js (Idempotency-Key)
 │   │   ├── models/            the repository layer: the ONLY code that runs SQL
 │   │   ├── db/                connection pool, schema.sql, migrations/
@@ -97,6 +99,12 @@ recorded in [docs/decisions/](docs/decisions/README.md).
   "tell the tenant the plumber comes Thursday". Nine tools over the REST API, signed in as
   one FixIt user, so it sees and may do exactly what that user can in the web app. Runs
   locally, free. Why and how: [decision record 0007](docs/decisions/0007-mcp-server.md).
+- **Telemetry** (advanced option): OpenTelemetry in the API sends a trace for every
+  request (route, middleware, each SQL query, OpenStreetMap and Ollama calls) and metrics,
+  including FixIt's own (issues reported, status changes, report check time), to Grafana
+  running locally in Docker, with a ready-made dashboard. Off unless you turn it on; see
+  [Telemetry](#telemetry-optional) below and
+  [decision record 0008](docs/decisions/0008-opentelemetry-grafana.md).
 
 **Week 1 hand-in:** the API choice, how to run it, the schema and what was surprising in
 the data are all in **[backend/README.md](backend/README.md)**, which starts with a table
@@ -147,10 +155,31 @@ cd backend && npx @redocly/cli lint openapi.yaml   # or from backend/ (same rule
 ## Tests
 
 ```bash
-cd backend && npm test     # 106 tests against real PostgreSQL (needs `docker compose up -d db`)
+cd backend && npm test     # 111 tests against real PostgreSQL (needs `docker compose up -d db`)
 cd frontend && npm test    # 72 tests, offline (jsdom, fake fetch)
 cd mcp && npm test         # 11 tests, offline (real MCP client, fake API)
 ```
+
+## Telemetry (optional)
+
+See what the API is doing: how long each endpoint takes, where the time goes (database,
+OpenStreetMap, the AI model), what fails, and how many issues are reported.
+
+```bash
+cd backend
+docker compose --profile telemetry up -d telemetry   # Grafana + OpenTelemetry collector
+# in backend/.env, uncomment:  OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+npm run dev                                          # prints "Telemetry: sending traces and metrics to …"
+```
+
+Open http://localhost:3001 → Dashboards → FixIt → **FixIt API**. Use the app for a minute
+and the panels fill in (metrics are sent every 10 seconds). At the bottom, **Recent
+requests** lists traces: click one to see every step of that request. Explore → Tempo
+lets you search traces, and Explore → Prometheus the metrics (`fixit_issues_reported_total`,
+`http_server_request_duration_seconds`, …).
+
+To turn it off, comment the line in `.env` again; `docker compose stop telemetry` stops
+Grafana. The image is large (over 1 GB) and needs about 1 GB of memory while running.
 
 ## What's next: roadmap
 

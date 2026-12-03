@@ -4,6 +4,7 @@ import { Router } from "express";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 import { checkReport } from "../assistant/agent.js";
 import { validate } from "../utils/validate.js";
+import { traceReportCheck } from "../telemetry/index.js";
 
 /** @param {{ model: object|null, timeoutMs?: number, logError?: Function }} options model = null: rules only */
 export default function assistantRouter({ model, timeoutMs, logError }) {
@@ -27,7 +28,7 @@ export default function assistantRouter({ model, timeoutMs, logError }) {
     });
     let result;
     try {
-      result = await checkReport(req.user, input, { model, timeoutMs, signal: stop.signal, logError });
+      result = await traceReportCheck(() => checkReport(req.user, input, { model, timeoutMs, signal: stop.signal, logError }), stop.signal);
     } catch (err) {
       if (stop.signal.aborted) return; // skipped: there's no one left to answer
       throw err;

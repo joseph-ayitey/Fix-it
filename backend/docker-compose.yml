@@ -2,6 +2,7 @@
 #
 #   docker compose up -d db               PostgreSQL only (use this with `npm run dev`)
 #   docker compose --profile app up -d    PostgreSQL + the API in a container
+#   docker compose --profile telemetry up -d telemetry   Grafana + OpenTelemetry (decision record 0008)
 #   docker compose exec db psql -U fixit fixit     open a SQL prompt on the database
 #   docker compose down                   stop (data is KEPT in the volumes)
 #   docker compose down -v                stop AND DELETE all data
@@ -50,6 +51,28 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # Telemetry, optional (decision record 0008): Grafana's all-in-one "LGTM" image, an
+  # OpenTelemetry Collector with Tempo (traces), Prometheus (metrics) and Loki, behind
+  # Grafana. The API sends to it when OTEL_EXPORTER_OTLP_ENDPOINT is set in .env.
+  # Open http://localhost:3001 (no sign-in needed: it's for your own computer only).
+  # Its data is NOT kept when the container is removed.
+  telemetry:
+    profiles: ["telemetry"]
+    image: grafana/otel-lgtm:0.41.2
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    ports:
+      # Bound to this computer only. Grafana is 3001 on the host, since the API uses 3000.
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+      - "127.0.0.1:${OTLP_HTTP_PORT:-4318}:4318"
+    volumes:
+      # FixIt's ready-made dashboard, loaded on startup.
+      - ./telemetry/grafana-dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/fixit.yaml:ro
+      - ./telemetry/dashboards:/otel-lgtm/fixit-dashboards:ro
 
 volumes:
   # Named fixit_postgres (not fixit_pgdata) on purpose: an older volume with that name

@@ -6,8 +6,8 @@
   "private": true,
   "scripts": {
     "test": "node --test test/*.test.js",
-    "start": "node src/server.js",
-    "dev": "node --watch-path=./src --watch-path=./.env src/server.js",
+    "start": "node --import ./src/telemetry/start.js src/server.js",
+    "dev": "node --watch-path=./src --watch-path=./.env --import ./src/telemetry/start.js src/server.js",
     "seed": "node scripts/seed.js",
     "db:status": "node scripts/db-status.js",
     "import": "node scripts/import.js",
@@ -18,15 +18,26 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-metrics-otlp-http": "^0.301.2",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
+    "@opentelemetry/instrumentation-express": "^0.73.0",
+    "@opentelemetry/instrumentation-http": "^0.301.2",
+    "@opentelemetry/instrumentation-pg": "^0.78.0",
+    "@opentelemetry/instrumentation-undici": "^0.35.1",
+    "@opentelemetry/sdk-metrics": "^3.1.1",
+    "@opentelemetry/sdk-node": "^0.301.2",
     "csv-parse": "^6.2.1",
     "dotenv": "^16.4.5",
     "express": "^5.3.0",
     "express-openapi-validator": "^5.6.2",
+    "import-in-the-middle": "^3.7.1",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@opentelemetry/sdk-trace": "^3.1.1",
     "yaml": "^2.9.1"
   }
 }

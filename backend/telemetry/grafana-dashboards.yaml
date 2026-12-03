@@ -1,0 +1,8 @@
+# Loads FixIt's dashboards into Grafana (the "telemetry" service in docker-compose.yml).
+apiVersion: 1
+providers:
+  - name: FixIt
+    folder: FixIt
+    type: file
+    options:
+      path: /otel-lgtm/fixit-dashboards

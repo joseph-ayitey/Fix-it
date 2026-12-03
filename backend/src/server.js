@@ -28,6 +28,7 @@ import offersRouter from "./routes/offers.js";
 import dashboardRouter from "./routes/dashboard.js";
 import assistantRouter from "./routes/assistant.js";
 import { modelFromEnv } from "./assistant/ollama.js";
+import { shutdownTelemetry } from "./telemetry/index.js";
 
 export const OPENAPI_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "openapi.yaml");
 
@@ -183,6 +184,7 @@ async function main() {
   const shutdown = () =>
     server.close(async () => {
       await closeDb();
+      await shutdownTelemetry(); // send the last traces and metrics (decision record 0008)
       process.exit(0);
     });
   process.on("SIGINT", shutdown);

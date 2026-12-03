@@ -142,7 +142,7 @@ const STEPS = [
     name: "lockfiles",
     async run() {
       const r = await run("lockfiles", "git", ["status", "--porcelain", "--", "backend/package-lock.json", "frontend/package-lock.json", "mcp/package-lock.json"], ".");
-      const changed = r.output.trim().split("\n").filter(Boolean).map((l) => l.slice(3));
+      const changed = r.output.split("\n").filter((l) => l.trim()).map((l) => l.slice(3));
       // A warning, not a failure: npm on this machine rewrites "peer" flags, which is fine to commit.
       return changed.length ? { ok: true, warning: true, summary: `Changed, not committed yet: ${changed.join(", ")}` } : { ok: true, summary: "No uncommitted lockfile changes" };
     },

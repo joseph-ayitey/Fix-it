@@ -309,7 +309,7 @@ docker compose up -d db   # tests use the real PostgreSQL
 npm test
 ```
 
-106 tests. Each test file gets its own temporary Postgres schema, migrated from scratch and
+111 tests. Each test file gets its own temporary Postgres schema, migrated from scratch and
 dropped afterwards, so tests use the real SQL, never touch your data, and run in parallel.
 OpenStreetMap is replaced by a fake, so tests make no network calls. They cover:
 - the API client (retries, timeouts, rate limit, parsing);
@@ -321,7 +321,8 @@ OpenStreetMap is replaced by a fake, so tests make no network calls. They cover:
 - photo uploads;
 - the contract itself: completeness, Problem Details, cursor pagination, nullable fields;
 - idempotent issue creation (replay, reuse, in progress, expiry, photos);
-- the dashboard statistics and activity feed.
+- the dashboard statistics and activity feed;
+- telemetry: FixIt's metrics and spans (with in-memory exporters), and that it stays off unless configured.
 
 ## Run the API in Docker too (optional)
 

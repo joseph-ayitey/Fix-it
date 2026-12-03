@@ -18,6 +18,7 @@ import {
 } from "../models/issues.js";
 import { notFound } from "../utils/errors.js";
 import { DEFAULT_LIMIT } from "../utils/pagination.js";
+import { issueReported, statusChanged } from "../telemetry/index.js";
 import { problem } from "../utils/problems.js";
 import { parseId, validate } from "../utils/validate.js";
 
@@ -64,6 +65,7 @@ router.post("/", requireRole("tenant"), idempotent("POST /issues"), async (req, 
     urgency: {},
   });
   const issue = await createIssue(req.user, input, req.files);
+  issueReported(issue);
   res.status(201).location(`/api/issues/${issue.id}`).json(issue);
 });
 
@@ -81,7 +83,9 @@ router.post("/:issueId/comments", async (req, res) => {
 // POST /api/issues/:issueId/confirm: tenant "it works" / landlord "work approved"
 router.post("/:issueId/confirm", async (req, res) => {
   const { note } = validate(req.body ?? {}, { note: { max: 5000 } });
-  res.json(await confirmFix(req.user, idParam(req), { note }));
+  const issue = await confirmFix(req.user, idParam(req), { note });
+  if (issue.status === "closed") statusChanged("closed");
+  res.json(issue);
 });
 
 // GET /api/issues/:issueId/photos/:photoId: the image, only for people who may see it.
@@ -103,7 +107,9 @@ router.get("/:issueId/photos/:photoId", async (req, res) => {
 // PATCH /api/issues/:issueId/status  { status, note? }
 router.patch("/:issueId/status", async (req, res) => {
   const input = validate(req.body, { status: { required: true }, note: { max: 5000 } });
-  res.json(await changeStatus(req.user, idParam(req), input));
+  const issue = await changeStatus(req.user, idParam(req), input);
+  statusChanged(issue.status);
+  res.json(issue);
 });
 
 // DELETE /api/issues/:issueId/assignment: landlord takes the worker off the issue

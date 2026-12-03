@@ -16,5 +16,6 @@ contract, write a record here, and only then change the code.
 | [0005](0005-report-check-assistant.md) | A report check, done by a local AI agent with rule-based fallback | Accepted |
 | [0006](0006-edit-and-delete-properties.md) | Landlords can edit a property's address and delete an unused property | Accepted |
 | [0007](0007-mcp-server.md) | An MCP server that works through the REST API, as a signed-in user | Accepted |
+| [0008](0008-opentelemetry-grafana.md) | Telemetry with OpenTelemetry, viewed in Grafana, off by default | Accepted |
 
 Template: **Status · Date · Context · Decision · Alternatives considered · Consequences.**
