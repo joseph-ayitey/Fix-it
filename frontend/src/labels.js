@@ -20,6 +20,18 @@ export const CATEGORY_LABELS = {
   other: "Other",
 };
 
+/**
+ * The main menu links each role sees, in order. A label of null means that role has no
+ * such page. Roles: "landlord", "tenant", "worker".
+ */
+export function navLinks(role) {
+  return [
+    { to: "/issues", label: role === "worker" ? "Jobs" : "Issues" },
+    { to: "/properties", label: { landlord: "Properties", tenant: "My home" }[role] ?? null },
+    { to: "/team", label: { landlord: "Team", worker: "Landlords" }[role] ?? null },
+  ].filter((link) => link.label);
+}
+
 export const URGENCY_LABELS = { low: "Low", normal: "Normal", urgent: "Urgent" };
 
 export const URGENCY_HINTS = {
