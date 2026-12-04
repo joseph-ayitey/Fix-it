@@ -196,32 +196,72 @@ the database is a Neon PostgreSQL, both on free plans. Why it's built this way:
 
 **1. Database (Neon).** Create a project, in the region **AWS Europe Central 1
 (Frankfurt)**, close to Vercel's `fra1` region set in `vercel.json`. On the project page,
-click **Connect**, turn **Connection pooling off**, and copy the connection string
-(`postgresql://…?sslmode=require`). Keep it secret: it contains the password.
+click **Connect** and copy the connection string. Then edit it in a text editor:
+
+- **Remove `-pooler`** from the host if it's there (the direct connection, not the pooled
+  one: the migration lock needs it).
+- **Add the port `:5432`** after `.neon.tech`. Without it, the seed script on your
+  computer borrows `PGPORT=5433` from `backend/.env` (the local Docker port) and times out.
+- **End it at `?sslmode=require`** (drop `&channel_binding=require`).
+
+It should look like this:
+
+```
+postgresql://neondb_owner:PASSWORD@ep-xxxx.c-10.eu-central-1.aws.neon.tech:5432/neondb?sslmode=require
+```
+
+Keep it secret: it contains the password. Never put it in the code or in `backend/.env`
+(your local server would then use the online database).
 
 **2. Demo data.** From your computer, run the seed script against Neon once. The first
-connection also creates all the tables:
+connection also creates all the tables. It must be **one line**: the variable only
+reaches `npm` when it's on the same line.
 
 ```bash
 cd backend
-DATABASE_URL='postgresql://…?sslmode=require' npm run seed
+DATABASE_URL='postgresql://…:5432/neondb?sslmode=require' npm run seed
 ```
 
-**3. Website + API (Vercel).** Add New → Project → import this GitHub repository. Leave
-the root directory and framework settings as they are (`vercel.json` sets them). Under
-**Environment Variables** add:
+If it says "Demo data already present", the variable didn't reach it and it seeded your
+local Docker database instead.
+
+**3. Website + API (Vercel).** Go to [vercel.com/new](https://vercel.com/new) and use
+**Import Git Repository** to import *this* repository. Don't use a "Clone" or "Deploy"
+button: those create a new copy of the code in another repository, and your own pushes
+then never reach the live site. If the repository isn't listed, give Vercel access to it
+under GitHub → Settings → Applications → Installed GitHub Apps → Vercel → Configure. The
+project name must be lowercase (`fix-it`, `fixit`). Leave the root directory and framework
+settings as they are (`vercel.json` sets them).
+
+Under **Environment Variables** add these, with **Production** ticked for every one
+(variables set only for Development or Preview don't reach the live site):
 
 | Name | Value |
 | --- | --- |
 | `DATABASE_URL` | the Neon connection string from step 1 |
-| `JWT_SECRET` | a new random secret: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `JWT_SECRET` | a new random secret: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` (the 64 characters it prints, not the command) |
+| `NODEJS_HELPERS` | `0` (Vercel's own request helpers clash with Express: without this, every request fails with "Unknown query parameter 'path'") |
 | `ASSISTANT_MODEL` | `off` (Ollama isn't available online; the built-in rules check reports) |
 | `NOMINATIM_USER_AGENT` | `fixit-course-project/1.0` (map locations; leave out to turn them off) |
 | `GEOCODE_LANGUAGE` | `en` |
 | `PG_POOL_MAX` | `3` |
 
-Then **Deploy**. Every push to `main` deploys again. Check
+Then **Deploy**. Every push to `main` deploys again. A change to the variables only takes
+effect after a new deploy (Deployments → ⋯ → **Redeploy**). Check
 `https://<your-project>.vercel.app/api/health`; it should say `"database":"up"`.
+
+**If it doesn't work:** the website shows "Can't reach FixIt right now" when the API
+function fails. The reason is in the project's **Logs** tab (not the build log):
+
+| Log says | Fix |
+| --- | --- |
+| `JWT_SECRET must be set to at least 32 characters` | The variables aren't set for **Production**, or no redeploy since. |
+| `Unknown query parameter 'path'` | Add `NODEJS_HELPERS=0` and redeploy. |
+| `ETIMEDOUT` or `password authentication failed` | Check `DATABASE_URL` (step 1): port `:5432`, no `-pooler`, current password. |
+
+**Changing the database password** (for example after it was shared by mistake): reset it
+in Neon (Roles → `neondb_owner` → Reset password), replace `DATABASE_URL` in Vercel, and
+redeploy. The data stays; there's no need to seed again.
 
 **Good to know:**
 - The demo accounts (`password123`) work for anyone with the link: put only fake data in.

@@ -4,7 +4,7 @@
 // app as a normal server.
 //
 // Settings come from the Vercel project's environment variables: DATABASE_URL, JWT_SECRET,
-// ASSISTANT_MODEL=off, NOMINATIM_USER_AGENT... (README, "Deploying").
+// ASSISTANT_MODEL=off, NODEJS_HELPERS=0, NOMINATIM_USER_AGENT... (README, "Deploying").
 
 import { appFromEnv } from "../backend/src/server.js";
 import { initDb } from "../backend/src/db/index.js";

@@ -56,6 +56,10 @@ Two things in the app didn't fit a hosted, serverless setup:
 - **Raising the upload limit instead of shrinking photos:** not possible on the free plan.
 
 ## Consequences
+- Vercel's rewrite of `/api/:path*` passes the matched part on as `?path=…`, and Vercel's
+  own request helpers fill in `req.query` before Express does. The API rejects unknown
+  query parameters, so the project needs `NODEJS_HELPERS=0`, and `api/index.mjs` removes
+  `path` from the URL before the app sees it (found on the first deploy, 04/12/2026).
 - Every photo is now in the database: backups include them, and a database of thousands
   of photos would grow large. At that point move photos to a file store, keeping the
   `GET /issues/{id}/photos/{photoId}` route as it is.
