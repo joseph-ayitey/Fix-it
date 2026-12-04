@@ -272,7 +272,8 @@ redeploy. The data stays; there's no need to seed again.
 ## What's next: roadmap
 
 FixIt works end to end locally. These are the steps to make it safe for real users,
-ready to run in production, and able to pay workers through Stripe. Each phase builds on
+ready to run in production, able to pay workers through Stripe, and then personal:
+profiles, photos, your own language, and closing your account. Each phase builds on
 the one before it. The reasons, and the design of the bigger items, are in
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#roadmap-what-to-fix-and-in-which-order).
 
@@ -320,3 +321,35 @@ and background jobs.
 - [ ] **A `payments` table** and timeline entries ("Maria paid Marc R. 85 EUR"), with refunds and disputes handled
 - [ ] **Later:** hold the payment when the offer is accepted and release it when both confirm (escrow-style)
 - [ ] **Develop in Stripe test mode**, with `stripe listen` forwarding webhooks to your machine
+
+### Phase 5: profiles, photos and your own language
+Everyone (tenants, landlords and workers) gets a profile page, and the whole app can be
+used in English, Spanish or French. FixIt is for people from many countries, so
+understanding every page in your own language matters.
+- [ ] **Account menu in the header:** the name and role become one menu button with the user's photo (or their initials until they add one): *Signed in as tenant · Profile · Sign out*
+- [ ] **Profile page** (`/profile`), one card per topic:
+  - [ ] **About you** (everyone): name, phone (optional), profile photo
+  - [ ] **Your work** (workers): trade and area (exist already), a short bio, availability (*available* / *fully booked*)
+  - [ ] **Your business** (landlords): company name (optional), contact phone
+  - [ ] **Access to your home** (tenants): notes for workers ("ring bell 2, there's a dog") and the best times to visit
+  - [ ] **Sign-in:** change email or password, both confirmed with the current password
+- [ ] **Profile photo:** shrunk in the browser like issue photos (square, small), stored in the database until photos move to object storage (phase 3); shown in the menu, on the timeline and in the worker directory
+- [ ] **Privacy:** phone numbers and home access notes are shown only to people who share an active issue with you, never in the directory or to strangers. Every extra field is optional
+- [ ] **Choose your language from the first page:** a language switcher (English, Español, Français) in the header, next to the light/dark switch, on every page including the landing page and sign-up. The first visit follows the browser's language
+- [ ] **The language is saved to your profile**, so it follows you to every device after you sign in
+- [ ] **The whole interface translated:** every button, label, status and error message comes from one translation file per language, with dates and numbers in that language's format. What people write themselves (issue descriptions, comments) stays as they wrote it
+- [ ] **Later:** emails (phase 1) sent in each person's chosen language
+- [ ] **API:** `PATCH /auth/me` for the profile, a separate endpoint to change the password, and a migration for the new columns, all described in `openapi.yaml`
+
+### Phase 6: deactivate your account (instant and final)
+Lives at the bottom of the profile page (phase 5). Deactivation happens straight away
+and can't be undone, so the page explains exactly what will happen first.
+- [ ] **A "Deactivate account" card** set apart in red, confirmed by typing your password
+- [ ] **Instant:** you're signed out everywhere at once and can never sign in to that account again
+- [ ] **Final:** personal details are erased immediately: name becomes "Former tenant" (or landlord, worker), and email, phone, photo, bio and access notes are deleted. The email address can then be used for a new account
+- [ ] **The repair history stays** for the other people on each issue, under the anonymous name ("Former tenant reported the leak"), so their records remain complete
+- [ ] **Rules per role, so nobody is left stranded:**
+  - [ ] **Tenants:** their open issues stay with the landlord (the problem is still in the home), and the home is freed for a new tenant and join code
+  - [ ] **Workers:** pending offers are cancelled and active jobs go back to the landlord to reassign, as already happens when a landlord removes a worker
+  - [ ] **Landlords:** can't deactivate while they have properties with tenants or open issues; the page lists what to resolve first
+- [ ] **Later:** a confirmation email (phase 1) once the account is gone
