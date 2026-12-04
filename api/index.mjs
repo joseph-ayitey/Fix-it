@@ -16,5 +16,13 @@ const app = appFromEnv();
 export default async function handler(req, res) {
   // Connects and applies pending migrations once per instance; later requests reuse it.
   await initDb();
+  // vercel.json rewrites /api/:path* to this function, and Vercel passes the matched part
+  // along as an extra ?path=... query parameter. The API validates query parameters
+  // strictly (no endpoint has one called "path"), so remove it before the app sees it.
+  const url = new URL(req.url, "http://localhost");
+  if (url.searchParams.has("path")) {
+    url.searchParams.delete("path");
+    req.url = url.pathname + url.search;
+  }
   return app(req, res);
 }
