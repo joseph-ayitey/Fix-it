@@ -6,17 +6,13 @@ import { ErrorMessage, ErrorSummary, Field, Skeleton, useFocusFirstInvalid } fro
 import PhotoPicker from "../components/PhotoPicker.jsx";
 import { ReportCheckProgress, ReportCheckReview } from "../components/ReportCheck.jsx";
 import { CATEGORY_LABELS, propertyName, URGENCY_HINTS, URGENCY_LABELS } from "../labels.js";
+import { t } from "../i18n/index.js";
+import { translateMessage } from "../i18n/messages.js";
 
-// API field name -> the label the user sees, in the order the fields appear on the form
-// (used to focus the first invalid one, and to link to fields from the error summary).
-const FIELD_LABELS = {
-  propertyId: "Home",
-  title: "What's wrong?",
-  category: "Category",
-  urgency: "How urgent is it?",
-  description: "Details",
-  photos: "Photos",
-};
+// API field names in the order the fields appear on the form (used to focus the first
+// invalid one), and the labels the user sees (to link to fields from the error summary).
+const FIELDS = ["propertyId", "title", "category", "urgency", "description", "photos"];
+const fieldLabels = () => Object.fromEntries(FIELDS.map((f) => [f, t(`newIssue.field_${f}`)]));
 
 /**
  * A new Idempotency-Key (decision record 0003). crypto.randomUUID() only exists in
@@ -54,10 +50,10 @@ export default function NewIssuePage() {
   const [checked, setChecked] = useState(null);
   const [review, setReview] = useState(null);
   const stopCheck = useRef(null);
-  useFocusFirstInvalid(error, Object.keys(FIELD_LABELS));
+  useFocusFirstInvalid(error, FIELDS);
 
-  if (homes.error) return <ErrorMessage error={homes.error} title="Couldn't load your homes" onRetry={homes.reload} />;
-  if (!homes.data) return <Skeleton variant="block" height={420} label="Loading the form…" />;
+  if (homes.error) return <ErrorMessage error={homes.error} title={t("newIssue.loadFailed")} onRetry={homes.reload} />;
+  if (!homes.data) return <Skeleton variant="block" height={420} label={t("newIssue.loading")} />;
   const myHomes = homes.data.items;
   if (myHomes.length === 0) return <Navigate to="/join" replace />;
 
@@ -142,19 +138,19 @@ export default function NewIssuePage() {
   return (
     <>
       <p>
-        <Link to="/issues">← Your issues</Link>
+        <Link to="/issues">{t("newIssue.back")}</Link>
       </p>
       <div className="page-header">
-        <h1>Report an issue</h1>
-        <p className="muted">Your landlord is notified in FixIt, and everything you both say about it is kept on one timeline.</p>
+        <h1>{t("newIssue.title")}</h1>
+        <p className="muted">{t("newIssue.lead")}</p>
       </div>
 
       <form className="form stack" onSubmit={onSubmit} noValidate>
         <fieldset disabled={busy || checking || Boolean(review)} className="stack">
           {myHomes.length > 1 && (
-            <Field label="Home" id="propertyId" error={fieldErrors.propertyId}>
+            <Field label={t("newIssue.field_propertyId")} id="propertyId" error={fieldErrors.propertyId}>
               <select id="propertyId" aria-required="true" value={propertyId} onChange={set("propertyId")}>
-                <option value="">Choose…</option>
+                <option value="">{t("newIssue.choose")}</option>
                 {myHomes.map((p) => (
                   <option key={p.id} value={p.id}>
                     {propertyName(p)}
@@ -164,13 +160,13 @@ export default function NewIssuePage() {
             </Field>
           )}
 
-          <Field label="What's wrong?" id="title" hint="A short summary, e.g. 'Kitchen tap won't turn off'." error={fieldErrors.title}>
+          <Field label={t("newIssue.field_title")} id="title" hint={t("newIssue.titleHint")} error={fieldErrors.title}>
             <input id="title" aria-required="true" maxLength={120} value={form.title} onChange={set("title")} />
           </Field>
 
-          <Field label="Category" id="category" error={fieldErrors.category}>
+          <Field label={t("newIssue.field_category")} id="category" error={fieldErrors.category}>
             <select id="category" aria-required="true" value={form.category} onChange={set("category")}>
-              <option value="">Choose…</option>
+              <option value="">{t("newIssue.choose")}</option>
               {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -180,7 +176,7 @@ export default function NewIssuePage() {
           </Field>
 
           <fieldset className="urgency-picker" aria-describedby={fieldErrors.urgency ? "urgency-error" : undefined}>
-            <legend>How urgent is it?</legend>
+            <legend>{t("newIssue.field_urgency")}</legend>
             {Object.entries(URGENCY_LABELS).map(([value, label]) => (
               <label key={value} className={`urgency-option urgency-option--${value}${form.urgency === value ? " urgency-option--selected" : ""}`}>
                 <input
@@ -197,28 +193,28 @@ export default function NewIssuePage() {
             ))}
             {fieldErrors.urgency && (
               <small id="urgency-error" className="field__error">
-                {fieldErrors.urgency}
+                {translateMessage(fieldErrors.urgency)}
               </small>
             )}
           </fieldset>
 
           <Field
-            label="Details"
+            label={t("newIssue.field_description")}
             id="description"
-            hint="Where exactly, since when, what you've already tried, and when someone can get in."
+            hint={t("newIssue.descriptionHint")}
             error={fieldErrors.description}
           >
             <textarea id="description" aria-required="true" maxLength={5000} rows={6} value={form.description} onChange={set("description")} />
           </Field>
 
           <PhotoPicker files={photos} onChange={setPhotos} disabled={busy} />
-          {fieldErrors.photos && <small className="field__error">{fieldErrors.photos}</small>}
+          {fieldErrors.photos && <small className="field__error">{translateMessage(fieldErrors.photos)}</small>}
         </fieldset>
 
-        <ErrorSummary error={error} labels={FIELD_LABELS} failTitle="Couldn't send your report" />
+        <ErrorSummary error={error} labels={fieldLabels()} failTitle={t("newIssue.sendFailed")} />
         {error?.isRetryable && (
           <p className="small" role="status">
-            Your report may or may not have reached the server. It's safe to press Send again: it won't be filed twice.
+            {t("newIssue.maybeSent")}
           </p>
         )}
         {checking && <ReportCheckProgress onSkip={() => stopCheck.current?.abort()} />}
@@ -234,7 +230,7 @@ export default function NewIssuePage() {
         {!checking && !review && (
           <div className="form__actions">
             <button type="submit" disabled={busy}>
-              {busy ? (photos.length ? "Uploading photos…" : "Sending…") : error?.isRetryable ? "Send again" : "Send to landlord"}
+              {busy ? (photos.length ? t("newIssue.uploading") : t("newIssue.sending")) : error?.isRetryable ? t("newIssue.sendAgain") : t("newIssue.send")}
             </button>
           </div>
         )}

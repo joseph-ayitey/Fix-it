@@ -1,0 +1,17 @@
+export default {
+  mainNav: "Principal",
+  accountNav: "Cuenta",
+  dashboard: "Panel",
+  signIn: "Iniciar sesión",
+  createAccount: "Crear cuenta",
+  signedInAs: "Has iniciado sesión como",
+  profile: "Perfil",
+  signOut: "Cerrar sesión",
+  darkMode: "Modo oscuro",
+  toLight: "Cambiar a modo claro",
+  toDark: "Cambiar a modo oscuro",
+  devUnreachable: "No se puede conectar con el servidor de FixIt. Arráncalo con `npm run dev` en backend/.",
+  devNoDatabase: "El servidor funciona, pero no puede conectar con PostgreSQL. Arráncalo con `docker compose up -d db` en backend/.",
+  unreachable: "Ahora mismo no se puede conectar con FixIt. Revisa tu conexión o vuelve a intentarlo en un minuto.",
+  noDatabase: "FixIt tiene problemas ahora mismo. Vuelve a intentarlo en un minuto.",
+};

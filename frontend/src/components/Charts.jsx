@@ -6,6 +6,7 @@
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { CATEGORY_LABELS, shortDate } from "../labels.js";
+import { rich, t } from "../i18n/index.js";
 
 /**
  * Issues by category (from GET /dashboard/stats `byCategory`): one row per category
@@ -14,23 +15,23 @@ import { CATEGORY_LABELS, shortDate } from "../labels.js";
  */
 export function CategoryBars({ byCategory }) {
   const rows = byCategory.filter((c) => c.total > 0).sort((a, b) => b.total - a.total || b.active - a.active);
-  if (!rows.length) return <p className="muted small">No issues yet, so nothing to break down.</p>;
+  if (!rows.length) return <p className="muted small">{t("charts.noIssues")}</p>;
   const max = Math.max(...rows.map((r) => r.total));
   const empty = byCategory.length - rows.length;
   return (
     <>
       <div className="chart-legend" aria-hidden="true">
         <span className="chart-legend__item">
-          <span className="chart-swatch chart-swatch--active" /> Active
+          <span className="chart-swatch chart-swatch--active" /> {t("charts.active")}
         </span>
         <span className="chart-legend__item">
-          <span className="chart-swatch chart-swatch--total" /> All time
+          <span className="chart-swatch chart-swatch--total" /> {t("charts.allTime")}
         </span>
       </div>
-      <ul className="bars" aria-label="Issues by category">
+      <ul className="bars" aria-label={t("charts.byCategory")}>
         {rows.map((r) => (
           <li key={r.category}>
-            <Link to={`/issues?status=&category=${r.category}`} className="bars__row" title={`${CATEGORY_LABELS[r.category]}: ${r.active} active, ${r.total} in total`}>
+            <Link to={`/issues?status=&category=${r.category}`} className="bars__row" title={t("charts.barTitle", { category: CATEGORY_LABELS[r.category], active: r.active, total: r.total })}>
               <span className="bars__label">{CATEGORY_LABELS[r.category]}</span>
               <span className="bars__track" aria-hidden="true">
                 <span className="bars__bar bars__bar--total" style={{ width: `${(r.total / max) * 100}%` }} />
@@ -39,7 +40,7 @@ export function CategoryBars({ byCategory }) {
               <span className="bars__value">
                 <strong>{r.active}</strong>
                 <span className="muted"> / {r.total}</span>
-                <span className="visually-hidden"> active of {r.total} in total</span>
+                <span className="visually-hidden">{t("charts.activeOfTotal", { total: r.total })}</span>
               </span>
             </Link>
           </li>
@@ -47,7 +48,7 @@ export function CategoryBars({ byCategory }) {
       </ul>
       {empty > 0 && (
         <p className="muted small">
-          {empty} other categor{empty === 1 ? "y has" : "ies have"} no issues.
+          {t("charts.otherEmpty", { count: empty })}
         </p>
       )}
     </>
@@ -93,19 +94,23 @@ export function WeeklyTrend({ weekly }) {
     <div className="trend">
       <div className="chart-legend">
         <span className="chart-legend__item">
-          <span className="chart-swatch chart-swatch--reported" aria-hidden="true" /> Reported <strong>{totals.reported}</strong>
+          <span className="chart-swatch chart-swatch--reported" aria-hidden="true" /> {t("charts.reported")} <strong>{totals.reported}</strong>
         </span>
         <span className="chart-legend__item">
-          <span className="chart-swatch chart-swatch--closed" aria-hidden="true" /> Closed <strong>{totals.closed}</strong>
+          <span className="chart-swatch chart-swatch--closed" aria-hidden="true" /> {t("charts.closed")} <strong>{totals.closed}</strong>
         </span>
       </div>
       <p className="trend__readout small" aria-live="polite">
         {current ? (
           <>
-            Week of {shortDate(current.weekStart)}: <strong>{current.reported}</strong> reported, <strong>{current.closed}</strong> closed
+            {rich(
+              "charts.weekReadout",
+              { b: (s) => <strong>{s}</strong> },
+              { week: shortDate(current.weekStart), reported: current.reported, closed: current.closed },
+            )}
           </>
         ) : (
-          <span className="muted">Hover or focus the chart to see each week.</span>
+          <span className="muted">{t("charts.hoverHint")}</span>
         )}
       </p>
       <svg
@@ -119,7 +124,7 @@ export function WeeklyTrend({ weekly }) {
         onBlur={() => setActive(null)}
         onMouseLeave={() => setActive(null)}
       >
-        <title id={titleId}>Issues reported and closed per week, last 12 weeks. Use the arrow keys to move between weeks.</title>
+        <title id={titleId}>{t("charts.trendTitle")}</title>
         {[0, max / 2, max].map((v) => (
           <g key={v} className="trend__grid">
             <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} />
@@ -149,19 +154,19 @@ export function WeeklyTrend({ weekly }) {
               height={innerH}
               onMouseEnter={() => setActive(i)}
             >
-              <title>{`Week of ${shortDate(w.weekStart)}: ${w.reported} reported, ${w.closed} closed`}</title>
+              <title>{t("charts.weekTitle", { week: shortDate(w.weekStart), reported: w.reported, closed: w.closed })}</title>
             </rect>
           </g>
         ))}
       </svg>
       <details className="trend__table">
-        <summary className="small">Show the numbers</summary>
+        <summary className="small">{t("charts.showNumbers")}</summary>
         <table className="data-table small">
           <thead>
             <tr>
-              <th scope="col">Week of</th>
-              <th scope="col">Reported</th>
-              <th scope="col">Closed</th>
+              <th scope="col">{t("charts.weekOf")}</th>
+              <th scope="col">{t("charts.reported")}</th>
+              <th scope="col">{t("charts.closed")}</th>
             </tr>
           </thead>
           <tbody>

@@ -336,7 +336,11 @@ export async function rotateJoinCode(landlord, id) {
 }
 
 export async function joinProperty(tenant, rawCode) {
-  const row = await one(`SELECT id FROM properties WHERE join_code = $1`, [normalizeJoinCode(rawCode)]);
+  // A deactivated landlord's homes can't be joined: nobody would read the reports.
+  const row = await one(
+    `SELECT p.id FROM properties p JOIN users l ON l.id = p.landlord_id WHERE p.join_code = $1 AND l.deactivated_at IS NULL`,
+    [normalizeJoinCode(rawCode)],
+  );
   if (!row) throw notFound("no property matches that code. Check it with your landlord");
   const { rowCount } = await query(
     `INSERT INTO tenancies (property_id, tenant_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,

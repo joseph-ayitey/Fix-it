@@ -60,7 +60,7 @@ export async function listLandlordsFor(worker) {
  */
 export async function findWorkers(landlord, { trade, city } = {}) {
   const p = params();
-  const where = [`u.role = 'worker'`, `u.trade IS NOT NULL`];
+  const where = [`u.role = 'worker'`, `u.trade IS NOT NULL`, `u.deactivated_at IS NULL`];
   if (trade) where.push(`u.trade = ${p(trade)}`);
   const landlordId = p(landlord.id);
   const cityParam = p(city ? `%${city}%` : null);

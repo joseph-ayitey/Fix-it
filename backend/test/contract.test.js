@@ -36,7 +36,7 @@ test("every operation in openapi.yaml is implemented (none documented but missin
   const operations = Object.entries(spec.paths).flatMap(([path, item]) =>
     ["get", "post", "patch", "put", "delete"].filter((m) => item[m]).map((m) => ({ method: m.toUpperCase(), path })),
   );
-  assert.equal(operations.length, 40); // 33 + POST /assistant/report-check (0005) + DELETE /properties/{id} (0006) + 5 for profiles (phase 5)
+  assert.equal(operations.length, 42); // 33 + POST /assistant/report-check (0005) + DELETE /properties/{id} (0006) + 5 for profiles (phase 5) + 2 for deactivation (phase 6)
   for (const op of operations) {
     const url = op.path.replace(/\{[^}]+\}/g, "999999");
     const res = await rawFetch(op.method, url, { token: landlord.token });

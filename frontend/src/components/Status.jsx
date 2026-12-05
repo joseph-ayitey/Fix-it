@@ -1,6 +1,8 @@
 import { Children, cloneElement, isValidElement, useEffect, useRef } from "react";
+import { t } from "../i18n/index.js";
+import { errorText, translateMessage } from "../i18n/messages.js";
 
-export function Loading({ children = "Loading…" }) {
+export function Loading({ children = t("common.loading") }) {
   return (
     <p className="status" role="status">
       {children}
@@ -13,7 +15,7 @@ export function Loading({ children = "Loading…" }) {
  * real content arrives. Screen readers hear `label` once instead of the shapes.
  * variant: "list" (issue rows), "cards" (property cards), "tiles", "block" (one panel).
  */
-export function Skeleton({ variant = "list", count = 3, label = "Loading…", height }) {
+export function Skeleton({ variant = "list", count = 3, label = t("common.loading"), height }) {
   const shapes = Array.from({ length: count }, (_, i) => i);
   return (
     <div className={`skeleton skeleton--${variant}`} role="status" aria-live="polite">
@@ -37,12 +39,12 @@ export function Skeleton({ variant = "list", count = 3, label = "Loading…", he
  * `onRetry`, it offers "Try again", which should re-run the request that failed
  * (useApi's `reload()`).
  */
-export function ErrorMessage({ error, title = "Something went wrong", onRetry, retryLabel = "Try again" }) {
+export function ErrorMessage({ error, title = t("common.somethingWentWrong"), onRetry, retryLabel = t("common.tryAgain") }) {
   if (!error) return null;
   return (
     <div className="banner banner--error banner--with-action" role="alert">
       <span>
-        <strong>{title}.</strong> {error.message}
+        <strong>{title}.</strong> {errorText(error)}
       </span>
       {onRetry && (
         <button type="button" className="button--small" onClick={onRetry}>
@@ -74,19 +76,19 @@ export function EmptyState({ title, children, action, icon }) {
 }
 
 /** The "Load more" button under a cursor-paginated list (see usePagedApi). */
-export function LoadMore({ list, label = "Load more", noun = "items" }) {
+export function LoadMore({ list, label = t("common.loadMore"), noun = t("common.items") }) {
   if (!list.items) return null;
   return (
     <div className="load-more">
-      <ErrorMessage error={list.moreError} title={`Couldn't load more ${noun}`} onRetry={list.loadMore} />
+      <ErrorMessage error={list.moreError} title={t("common.couldntLoadMore", { noun })} onRetry={list.loadMore} />
       {list.hasMore ? (
         <button type="button" className="button--ghost" onClick={list.loadMore} disabled={list.loadingMore}>
-          {list.loadingMore ? "Loading…" : label}
+          {list.loadingMore ? t("common.loading") : label}
         </button>
       ) : (
         list.items.length > 0 && (
           <p className="muted small">
-            {list.items.length === 1 ? `That's the only one.` : `That's all ${list.items.length} ${noun}.`}
+            {list.items.length === 1 ? t("common.onlyOne") : t("common.thatsAll", { count: list.items.length, noun })}
           </p>
         )
       )}
@@ -116,7 +118,7 @@ export function Field({ label, error, hint, children, id }) {
       )}
       {error && (
         <small id={`${id}-error`} className="field__error">
-          {error}
+          {translateMessage(error)}
         </small>
       )}
     </div>
@@ -129,7 +131,7 @@ export function Field({ label, error, hint, children, id }) {
  * API field names to the labels the user sees; errors for fields the form doesn't show
  * (e.g. "header.idempotency-key") are listed with their message only.
  */
-export function ErrorSummary({ error, labels = {}, title = "Please check the form", failTitle = "Couldn't send" }) {
+export function ErrorSummary({ error, labels = {}, title = t("common.checkTheForm"), failTitle = t("common.couldntSend") }) {
   if (!error) return null;
   const errors = error.errors ?? [];
   const focusField = (field) => (e) => {
@@ -138,7 +140,7 @@ export function ErrorSummary({ error, labels = {}, title = "Please check the for
   };
   return (
     <div className="banner banner--error error-summary" role="alert" id="form-error-summary" tabIndex={-1}>
-      <strong>{errors.length ? title : failTitle}.</strong> {error.message}
+      <strong>{errors.length ? title : failTitle}.</strong> {errorText(error)}
       {errors.length > 0 && (
         <ul className="error-summary__list">
           {errors.map((e) => (
@@ -150,7 +152,7 @@ export function ErrorSummary({ error, labels = {}, title = "Please check the for
               ) : (
                 <span>{e.field}</span>
               )}
-              : {e.message}
+              : {translateMessage(e.message)}
             </li>
           ))}
         </ul>

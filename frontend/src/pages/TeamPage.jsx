@@ -7,6 +7,7 @@ import { EmptyState, ErrorMessage, Skeleton } from "../components/Status.jsx";
 import Avatar from "../components/Avatar.jsx";
 import TradeSelect from "../components/TradeSelect.jsx";
 import { TRADES } from "../labels.js";
+import { locale, rich, t } from "../i18n/index.js";
 
 /** Landlord: browse the directory. Offering a job happens from an issue ("Find a worker"). */
 function Directory() {
@@ -15,23 +16,20 @@ function Directory() {
   return (
     <section className="section">
       <div className="section__head">
-        <h2>Find workers</h2>
+        <h2>{t("team.findWorkers")}</h2>
         <label className="inline-field">
-          <span>Trade</span>
+          <span>{t("team.trade")}</span>
           <TradeSelect id="directory-trade" value={trade} onChange={setTrade} allowAll />
         </label>
       </div>
-      <p className="muted small">
-        To hire someone, open an issue and use <strong>Find a worker</strong>: they get a job offer they can accept or
-        decline. Contact details are shared once they accept.
-      </p>
+      <p className="muted small">{rich("team.howToHire", { b: (text) => <strong>{text}</strong> })}</p>
       {found.error ? (
-        <ErrorMessage error={found.error} title="Couldn't search" onRetry={found.reload} />
+        <ErrorMessage error={found.error} title={t("team.couldntSearch")} onRetry={found.reload} />
       ) : !found.data ? (
-        <Skeleton variant="list" count={3} label="Searching…" />
+        <Skeleton variant="list" count={3} label={t("team.searching")} />
       ) : found.data.items.length === 0 ? (
-        <EmptyState title={trade ? `No ${TRADES[trade].toLowerCase()} has signed up yet.` : "No workers have signed up yet."}>
-          {trade ? "Try another trade, or choose All trades." : "Workers appear here once they create an account with a trade."}
+        <EmptyState title={trade ? t("team.noneForTrade", { trade: TRADES[trade].toLowerCase() }) : t("team.noneYet")}>
+          {trade ? t("team.noneForTradeHint") : t("team.noneYetHint")}
         </EmptyState>
       ) : (
           <ul className="issue-list">
@@ -41,12 +39,12 @@ function Directory() {
                   <Avatar name={w.name} photoUrl={w.photoUrl} />
                   <div>
                     <div className="issue-row__title">
-                      {w.name} <span className="badge">{w.tradeLabel}</span>
-                      {w.worksForYou && <span className="badge badge--status-resolved">Works for you</span>}
-                      {!w.available && <span className="badge">Fully booked</span>}
+                      {w.name} <span className="badge">{TRADES[w.trade]}</span>
+                      {w.worksForYou && <span className="badge badge--status-resolved">{t("team.worksForYou")}</span>}
+                      {!w.available && <span className="badge">{t("team.fullyBooked")}</span>}
                     </div>
                     <div className="issue-row__meta">
-                      {[w.area, `${w.completedJobs} job${w.completedJobs === 1 ? "" : "s"} completed`, `${w.activeJobs} active`]
+                      {[w.area, t("team.jobsCompleted", { count: w.completedJobs }), t("team.activeCount", { count: w.activeJobs })]
                         .filter(Boolean)
                         .join(" · ")}
                     </div>
@@ -67,8 +65,8 @@ function LandlordTeam() {
   const [removed, setRemoved] = useState(null);
 
   async function remove(worker) {
-    const jobs = worker.activeJobs ? ` Their ${worker.activeJobs} active job(s) will become unassigned.` : "";
-    if (!window.confirm(`Stop working with ${worker.name}?${jobs}`)) return;
+    const jobs = worker.activeJobs ? t("team.removeConfirmJobs", { count: worker.activeJobs }) : "";
+    if (!window.confirm(t("team.removeConfirm", { name: worker.name, jobs }))) return;
     setError(null);
     setRemoved(null);
     try {
@@ -83,25 +81,24 @@ function LandlordTeam() {
   return (
     <>
       <div className="page-header">
-        <h1>Workers</h1>
-        <p className="muted">Workers join your list when they accept one of your job offers.</p>
+        <h1>{t("team.title")}</h1>
+        <p className="muted">{t("team.intro")}</p>
       </div>
       <section>
-        <h2>Your workers</h2>
+        <h2>{t("team.yourWorkers")}</h2>
         {removed && (
           <div className="banner banner--success" role="status">
-            You no longer work with {removed.name}.
-            {removed.unassignedIssues > 0 &&
-              ` ${removed.unassignedIssues} active issue${removed.unassignedIssues === 1 ? " is" : "s are"} unassigned again: find someone else from the issue.`}
+            {t("team.removed", { name: removed.name })}
+            {removed.unassignedIssues > 0 && t("team.removedUnassigned", { count: removed.unassignedIssues })}
           </div>
         )}
-        <ErrorMessage error={error} title="Couldn't remove the worker" />
+        <ErrorMessage error={error} title={t("team.couldntRemove")} />
         {team.error ? (
-          <ErrorMessage error={team.error} title="Couldn't load your workers" onRetry={team.reload} />
+          <ErrorMessage error={team.error} title={t("team.couldntLoadWorkers")} onRetry={team.reload} />
         ) : !team.data ? (
-          <Skeleton variant="list" count={2} label="Loading your workers…" />
+          <Skeleton variant="list" count={2} label={t("team.loadingWorkers")} />
         ) : team.data.items.length === 0 ? (
-          <EmptyState title="No workers yet.">Open an issue and use "Find a worker" to send your first job offer.</EmptyState>
+          <EmptyState title={t("team.noWorkers")}>{t("team.noWorkersHint")}</EmptyState>
         ) : (
           <ul className="issue-list">
             {team.data.items.map((w) => (
@@ -113,11 +110,11 @@ function LandlordTeam() {
                       {w.name} {w.trade && <span className="badge">{TRADES[w.trade]}</span>}
                     </div>
                     <div className="issue-row__meta">
-                      <a href={`mailto:${w.email}`}>{w.email}</a> · {w.activeJobs} active job{w.activeJobs === 1 ? "" : "s"}
+                      <a href={`mailto:${w.email}`}>{w.email}</a> · {t("team.activeJobs", { count: w.activeJobs })}
                     </div>
                   </div>
                   <button type="button" className="button--ghost button--small" onClick={() => remove(w)}>
-                    Remove
+                    {t("team.remove")}
                   </button>
                 </div>
               </li>
@@ -137,34 +134,34 @@ function WorkerProfile() {
   return (
     <>
       <div className="page-header">
-        <h1>Your landlords</h1>
-        <p className="muted">Landlords find you by trade and area, and send you job offers. They don't see your email until you accept.</p>
+        <h1>{t("team.landlordsTitle")}</h1>
+        <p className="muted">{t("team.landlordsIntro")}</p>
       </div>
       <div className="detail">
         <section className="panel stack">
-          <h2 className="panel__title">Your work profile</h2>
+          <h2 className="panel__title">{t("team.workProfile")}</h2>
           {user.trade ? (
             <p className="small">
               <strong>{TRADES[user.trade]}</strong>
-              {user.area ? ` in ${user.area}` : ""} · {user.available === false ? "Fully booked" : "Taking new jobs"}
+              {user.area ? t("team.inArea", { area: user.area }) : ""} · {user.available === false ? t("team.fullyBooked") : t("team.takingJobs")}
             </p>
           ) : (
             <div className="banner banner--info" role="status">
-              Choose your trade so landlords can find you.
+              {t("team.chooseTrade")}
             </div>
           )}
           <p className="small">
-            <Link to="/profile">Edit your trade, area, bio and availability on your profile</Link>
+            <Link to="/profile">{t("team.editProfile")}</Link>
           </p>
         </section>
         <section>
-          <h2>Landlords you work for</h2>
+          <h2>{t("team.landlordsYouWorkFor")}</h2>
           {landlords.error ? (
-            <ErrorMessage error={landlords.error} title="Couldn't load your landlords" onRetry={landlords.reload} />
+            <ErrorMessage error={landlords.error} title={t("team.couldntLoadLandlords")} onRetry={landlords.reload} />
           ) : !landlords.data ? (
-            <Skeleton variant="list" count={2} label="Loading your landlords…" />
+            <Skeleton variant="list" count={2} label={t("team.loadingLandlords")} />
           ) : landlords.data.items.length === 0 ? (
-              <EmptyState title="No landlords yet.">Accept a job offer from your dashboard and the landlord appears here.</EmptyState>
+              <EmptyState title={t("team.noLandlords")}>{t("team.noLandlordsHint")}</EmptyState>
             ) : (
               <ul className="issue-list">
                 {landlords.data.items.map((l) => (
@@ -174,7 +171,7 @@ function WorkerProfile() {
                       <div>
                         <div className="issue-row__title">{l.name}</div>
                         <div className="issue-row__meta">
-                          {[l.company, `since ${new Date(l.addedAt).toLocaleDateString()}`].filter(Boolean).join(" · ")}
+                          {[l.company, t("team.since", { date: new Date(l.addedAt).toLocaleDateString(locale()) })].filter(Boolean).join(" · ")}
                         </div>
                       </div>
                     </div>

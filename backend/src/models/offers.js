@@ -24,7 +24,7 @@ export async function createOffer(landlord, { issueId, workerId, message }) {
     if (!ACTIVE_STATUSES.includes(issue.status)) throw conflict("only open or in-progress issues can be offered to a worker");
     if (issue.assigned_worker_id) throw conflict("a worker is already assigned. Unassign them first to offer the job to someone else");
 
-    const worker = await one(`SELECT id, role, trade FROM users WHERE id = $1`, [workerId], client);
+    const worker = await one(`SELECT id, role, trade FROM users WHERE id = $1 AND deactivated_at IS NULL`, [workerId], client);
     if (!worker || worker.role !== "worker") throw badRequest("that's not a worker account", [{ field: "workerId", message: "is not a worker" }]);
 
     try {

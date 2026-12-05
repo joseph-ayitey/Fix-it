@@ -162,8 +162,8 @@ cd backend && npx @redocly/cli lint openapi.yaml   # or from backend/ (same rule
 ## Tests
 
 ```bash
-cd backend && npm test     # 123 tests against real PostgreSQL (needs `docker compose up -d db`)
-cd frontend && npm test    # 84 tests, offline (jsdom, fake fetch)
+cd backend && npm test     # 137 tests against real PostgreSQL (needs `docker compose up -d db`)
+cd frontend && npm test    # 144 tests, offline (jsdom, fake fetch)
 cd mcp && npm test         # 11 tests, offline (real MCP client, fake API)
 ```
 
@@ -335,21 +335,23 @@ understanding every page in your own language matters.
   - [x] **Sign-in:** change email or password, both confirmed with the current password
 - [x] **Profile photo:** shrunk in the browser like issue photos (square, small), stored in the database until photos move to object storage (phase 3); shown in the menu, on the timeline and in the worker directory
 - [x] **Privacy:** phone numbers and home access notes are shown only to people who share an active issue with you, never in the directory or to strangers. Every extra field is optional
-- [ ] **Choose your language from the first page:** a language switcher (English, Español, Français) in the header, next to the light/dark switch, on every page including the landing page and sign-up. The first visit follows the browser's language
-- [ ] **The language is saved to your profile**, so it follows you to every device after you sign in
-- [ ] **The whole interface translated:** every button, label, status and error message comes from one translation file per language, with dates and numbers in that language's format. What people write themselves (issue descriptions, comments) stays as they wrote it
+- [x] **Choose your language from the first page:** a language switcher (English, Español, Français) in the header, next to the light/dark switch, on every page including the landing page and sign-up. The first visit follows the browser's language
+- [x] **The language is saved to your profile**, so it follows you to every device after you sign in
+- [x] **The whole interface translated:** every button, label, status and error message comes from one translation file per language, with dates and numbers in that language's format. What people write themselves (issue descriptions, comments) stays as they wrote it ([decision record 0011](docs/decisions/0011-interface-languages.md))
+- [x] **The report check speaks all three languages:** it spots danger signs (gas, leaks, no heating, broken locks…) in Spanish and French reports too, and its safety advice and suggestions are shown in the tenant's language
 - [ ] **Later:** emails (phase 1) sent in each person's chosen language
 - [x] **API:** `PATCH /auth/me` for the profile, separate endpoints to change the password and email, profile photos, and migration 005, all described in `openapi.yaml` ([decision record 0010](docs/decisions/0010-profiles.md))
 
 ### Phase 6: deactivate your account (instant and final)
 Lives at the bottom of the profile page (phase 5). Deactivation happens straight away
 and can't be undone, so the page explains exactly what will happen first.
-- [ ] **A "Deactivate account" card** set apart in red, confirmed by typing your password
-- [ ] **Instant:** you're signed out everywhere at once and can never sign in to that account again
-- [ ] **Final:** personal details are erased immediately: name becomes "Former tenant" (or landlord, worker), and email, phone, photo, bio and access notes are deleted. The email address can then be used for a new account
-- [ ] **The repair history stays** for the other people on each issue, under the anonymous name ("Former tenant reported the leak"), so their records remain complete
-- [ ] **Rules per role, so nobody is left stranded:**
-  - [ ] **Tenants:** their open issues stay with the landlord (the problem is still in the home), and the home is freed for a new tenant and join code
-  - [ ] **Workers:** pending offers are cancelled and active jobs go back to the landlord to reassign, as already happens when a landlord removes a worker
-  - [ ] **Landlords:** can't deactivate while they have properties with tenants or open issues; the page lists what to resolve first
+- [x] **A "Deactivate account" card** set apart in red, confirmed by typing your password
+- [x] **Instant:** you're signed out everywhere at once and can never sign in to that account again
+- [x] **Final:** personal details are erased immediately: name becomes "Former tenant" (or landlord, worker), and email, phone, photo, bio and access notes are deleted. The email address can then be used for a new account
+- [x] **The repair history stays** for the other people on each issue, under the anonymous name ("Former tenant reported the leak"), so their records remain complete
+- [x] **Rules per role, so nobody is left stranded:**
+  - [x] **Tenants:** their open issues stay with the landlord (the problem is still in the home), and the home is freed for a new tenant and join code
+  - [x] **Workers:** pending offers are cancelled and active jobs go back to the landlord to reassign, as already happens when a landlord removes a worker
+  - [x] **Landlords:** can't deactivate while they have properties with tenants or open issues; the page lists what to resolve first
+- [x] **API:** `GET /auth/me/deactivation` (what would happen, and what's in the way) and `POST /auth/me/deactivate`, migration 007, all described in `openapi.yaml` ([decision record 0012](docs/decisions/0012-account-deactivation.md))
 - [ ] **Later:** a confirmation email (phase 1) once the account is gone

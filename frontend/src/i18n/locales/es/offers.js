@@ -1,0 +1,16 @@
+export default {
+  from: "De {name}",
+  locationOnAccept: "la ubicación se comparte al aceptar",
+  offered: "ofrecido {ago}",
+  messageFromLandlord: "Mensaje del propietario:",
+  couldntAnswer: "No se ha podido responder",
+  reasonLabel: "Motivo (opcional, ayuda al propietario)",
+  reasonPlaceholder: "p. ej. No tengo hueco esta semana",
+  declineOffer: "Rechazar la oferta",
+  cancel: "Cancelar",
+  accepting: "Aceptando…",
+  accept: "Aceptar el trabajo",
+  decline: "Rechazar",
+  empty: "No tienes ofertas de trabajo pendientes. Los propietarios te encuentran por tu oficio.",
+  listLabel: "Ofertas de trabajo",
+};

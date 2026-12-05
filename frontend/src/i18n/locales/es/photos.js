@@ -1,0 +1,17 @@
+export default {
+  optional: "Fotos (opcional)",
+  wrongType: "{name}: solo JPEG, PNG, WebP o GIF",
+  tooLarge: "{name}: pesa más de 8 MB",
+  tooMany: "Solo se permiten {max} fotos; las demás no se han añadido.",
+  selected: "Fotos elegidas",
+  remove: "Quitar {name}",
+  attach: "📷 Adjuntar foto",
+  addMore: "Añadir más fotos",
+  add: "📷 Añadir fotos",
+  hint: "Hasta {max}, de 8 MB cada una. Una foto clara ayuda a tu propietario/a a enviar a la persona adecuada.",
+  unavailable: "Foto no disponible",
+  loading: "Cargando la foto",
+  open: "Abrir {name}",
+  photos: "Fotos",
+  closeHint: "haz clic en cualquier sitio o pulsa Esc para cerrar",
+};

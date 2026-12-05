@@ -7,6 +7,8 @@ import PropertyMap from "../components/PropertyMap.jsx";
 import PropertyActions from "../components/PropertyActions.jsx";
 import { EmptyState, ErrorMessage, ErrorSummary, Field, LoadMore, Skeleton, useFocusFirstInvalid } from "../components/Status.jsx";
 import { propertyName } from "../labels.js";
+import { t } from "../i18n/index.js";
+import { errorText } from "../i18n/messages.js";
 
 const PAGE_SIZE = 20;
 
@@ -20,10 +22,10 @@ export default function PropertiesPage() {
 
   const header = (
     <div className="page-header page-header--row">
-      <h1>{{ landlord: "Properties", tenant: "Your homes", worker: "Job locations" }[user.role]}</h1>
+      <h1>{t({ landlord: "properties.title", tenant: "properties.yourHomes", worker: "properties.jobLocations" }[user.role])}</h1>
       {user.role !== "worker" && (
         <Link to={isLandlord ? "/properties/new" : "/join"} className="button">
-          {isLandlord ? "Add property" : "Join another home"}
+          {t(isLandlord ? "properties.addProperty" : "properties.joinAnother")}
         </Link>
       )}
     </div>
@@ -33,7 +35,7 @@ export default function PropertiesPage() {
     return (
       <>
         {header}
-        <ErrorMessage error={list.error} title="Couldn't load properties" onRetry={list.reload} />
+        <ErrorMessage error={list.error} title={t("properties.couldntLoad")} onRetry={list.reload} />
       </>
     );
   }
@@ -41,7 +43,7 @@ export default function PropertiesPage() {
     return (
       <>
         {header}
-        <Skeleton variant="block" height={300} label="Loading properties…" />
+        <Skeleton variant="block" height={300} label={t("properties.loading")} />
         <Skeleton variant="cards" count={3} label="" />
       </>
     );
@@ -60,33 +62,33 @@ export default function PropertiesPage() {
       {header}
       {deleted && (
         <div className="banner banner--success" role="status">
-          "{deleted}" was deleted.
+          {t("properties.deleted", { name: deleted })}
         </div>
       )}
       {data.length === 0 ? (
         user.role === "worker" ? (
-          <EmptyState title="No job locations yet.">Accept a job offer and its address appears here.</EmptyState>
+          <EmptyState title={t("properties.noJobLocationsTitle")}>{t("properties.noJobLocationsText")}</EmptyState>
         ) : isLandlord ? (
           <EmptyState
-            title="No properties yet."
+            title={t("properties.noPropertiesTitle")}
             action={
               <Link to="/properties/new" className="button">
-                Add your first property
+                {t("properties.addFirst")}
               </Link>
             }
           >
-            Add one and share its join code with your tenants.
+            {t("properties.noPropertiesText")}
           </EmptyState>
         ) : (
           <EmptyState
-            title="You're not linked to a home."
+            title={t("properties.notLinkedTitle")}
             action={
               <Link to="/join" className="button">
-                Enter a join code
+                {t("properties.enterJoinCode")}
               </Link>
             }
           >
-            Ask your landlord for the join code.
+            {t("properties.notLinkedText")}
           </EmptyState>
         )
       ) : (
@@ -99,10 +101,10 @@ export default function PropertiesPage() {
                   <h2 className="card__title">{propertyName(p)}</h2>
                   <p className="card__address">{p.addressInput}</p>
                   <p className="card__meta">
-                    {p.openIssueCount} open issue{p.openIssueCount === 1 ? "" : "s"}
-                    {p.urgentIssueCount > 0 && <strong className="text-danger"> · {p.urgentIssueCount} urgent</strong>}
-                    {isLandlord && ` · ${p.tenantCount} tenant${p.tenantCount === 1 ? "" : "s"}`}
-                    {p.latitude === null && <strong className="text-danger"> · not on map</strong>}
+                    {t("properties.openIssues", { count: p.openIssueCount })}
+                    {p.urgentIssueCount > 0 && <strong className="text-danger"> · {t("properties.urgentCount", { count: p.urgentIssueCount })}</strong>}
+                    {isLandlord && ` · ${t("properties.tenantCount", { count: p.tenantCount })}`}
+                    {p.latitude === null && <strong className="text-danger"> · {t("properties.notOnMap")}</strong>}
                   </p>
                 </Link>
                 {isLandlord && (
@@ -113,14 +115,15 @@ export default function PropertiesPage() {
               </li>
             ))}
           </ul>
-          <LoadMore list={list} label="Load more properties" noun="properties" />
+          <LoadMore list={list} label={t("properties.loadMore")} noun={t("properties.noun")} />
         </>
       )}
     </>
   );
 }
 
-const PROPERTY_FIELDS = { address: "Address", label: "Nickname" };
+const FIELD_ORDER = ["address", "label"];
+const propertyFields = () => ({ address: t("properties.address"), label: t("properties.nickname") });
 
 /** The address + nickname form, shared by "Add a property" and "Edit property". */
 function PropertyForm({ initial, submitLabel, busyLabel, failTitle, onSave, cancelTo }) {
@@ -128,7 +131,7 @@ function PropertyForm({ initial, submitLabel, busyLabel, failTitle, onSave, canc
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const fieldErrors = error?.fieldErrors ?? {};
-  useFocusFirstInvalid(error, Object.keys(PROPERTY_FIELDS));
+  useFocusFirstInvalid(error, FIELD_ORDER);
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -145,7 +148,7 @@ function PropertyForm({ initial, submitLabel, busyLabel, failTitle, onSave, canc
 
   return (
     <form className="form stack" onSubmit={onSubmit} noValidate>
-      <Field label="Address" id="address" hint="Street and number, city, country." error={fieldErrors.address}>
+      <Field label={t("properties.address")} id="address" hint={t("properties.addressHint")} error={fieldErrors.address}>
         <input
           id="address"
           aria-required="true"
@@ -156,24 +159,24 @@ function PropertyForm({ initial, submitLabel, busyLabel, failTitle, onSave, canc
           disabled={busy}
         />
       </Field>
-      <Field label="Nickname (optional)" id="label" error={fieldErrors.label}>
+      <Field label={t("properties.nicknameOptional")} id="label" error={fieldErrors.label}>
         <input
           id="label"
           maxLength={200}
-          placeholder="e.g. Eixample flat, 3rd floor"
+          placeholder={t("properties.nicknamePlaceholder")}
           value={form.label}
           onChange={(e) => setForm({ ...form, label: e.target.value })}
           disabled={busy}
         />
       </Field>
-      <ErrorSummary error={error} labels={PROPERTY_FIELDS} failTitle={failTitle} />
+      <ErrorSummary error={error} labels={propertyFields()} failTitle={failTitle} />
       <div className="form__actions button-row">
         <button type="submit" disabled={busy}>
           {busy ? busyLabel : submitLabel}
         </button>
         {cancelTo && (
           <Link to={cancelTo} className="button button--ghost">
-            Cancel
+            {t("properties.cancel")}
           </Link>
         )}
       </div>
@@ -186,16 +189,16 @@ export function AddPropertyPage() {
   return (
     <>
       <div className="page-header">
-        <h1>Add a property</h1>
+        <h1>{t("properties.addTitle")}</h1>
         <p className="muted">
-          We'll find it on OpenStreetMap to place it on your map, and give it a join code to share with your tenants.
+          {t("properties.addIntro")}
         </p>
       </div>
       <PropertyForm
         initial={{ address: "", label: "" }}
-        submitLabel="Add property"
-        busyLabel="Looking up address…"
-        failTitle="Couldn't add the property"
+        submitLabel={t("properties.addProperty")}
+        busyLabel={t("properties.lookingUp")}
+        failTitle={t("properties.couldntAdd")}
         onSave={async (fields) => {
           const property = await api.addProperty(fields);
           navigate(`/properties/${property.id}`, { state: { justAdded: true } });
@@ -214,12 +217,12 @@ export function EditPropertyPage() {
     const missing = [400, 404].includes(property.error.status);
     return (
       <>
-        <ErrorMessage error={property.error} title={missing ? "Property not found" : "Couldn't load this property"} onRetry={missing ? undefined : property.reload} />
-        <Link to="/properties">← All properties</Link>
+        <ErrorMessage error={property.error} title={t(missing ? "properties.notFound" : "properties.couldntLoadOne")} onRetry={missing ? undefined : property.reload} />
+        <Link to="/properties">{t("properties.backToAll")}</Link>
       </>
     );
   }
-  if (!property.data) return <Skeleton variant="block" height={200} label="Loading property…" />;
+  if (!property.data) return <Skeleton variant="block" height={200} label={t("properties.loadingOne")} />;
   const p = property.data;
 
   return (
@@ -228,18 +231,18 @@ export function EditPropertyPage() {
         <Link to={`/properties/${p.id}`}>← {propertyName(p)}</Link>
       </p>
       <div className="page-header">
-        <h1>Edit property</h1>
+        <h1>{t("properties.editTitle")}</h1>
         <p className="muted">
           {p.latitude === null
-            ? "This address isn't on the map yet. Correct it (street and number, city, country) and we'll look it up again."
-            : "If you change the address, we'll look it up on OpenStreetMap again. The join code and tenants stay the same."}
+            ? t("properties.editNotOnMap")
+            : t("properties.editIntro")}
         </p>
       </div>
       <PropertyForm
         initial={{ address: p.addressInput, label: p.label ?? "" }}
-        submitLabel="Save changes"
-        busyLabel="Saving…"
-        failTitle="Couldn't save the changes"
+        submitLabel={t("properties.saveChanges")}
+        busyLabel={t("properties.saving")}
+        failTitle={t("properties.couldntSave")}
         cancelTo={`/properties/${p.id}`}
         onSave={async (fields) => {
           const changes = { label: fields.label };
@@ -273,10 +276,10 @@ export function JoinPropertyPage() {
 
   return (
     <div className="auth-card">
-      <h1>Link your home</h1>
-      <p className="muted">Your landlord can find this 8-character code on the property's page in FixIt.</p>
+      <h1>{t("properties.joinTitle")}</h1>
+      <p className="muted">{t("properties.joinIntro")}</p>
       <form className="stack" onSubmit={onSubmit}>
-        <Field label="Join code" id="code" error={error?.fieldErrors.code}>
+        <Field label={t("properties.joinCode")} id="code" error={error?.fieldErrors.code}>
           <input
             id="code"
             className="code-input"
@@ -292,11 +295,11 @@ export function JoinPropertyPage() {
         </Field>
         {error && (
           <div className="banner banner--error" role="alert">
-            {error.message}
+            {errorText(error)}
           </div>
         )}
         <button type="submit" disabled={busy || !code.trim()}>
-          {busy ? "Linking…" : "Link home"}
+          {t(busy ? "properties.linking" : "properties.linkHome")}
         </button>
       </form>
     </div>

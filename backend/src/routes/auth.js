@@ -5,10 +5,12 @@ import {
   changePassword,
   createUser,
   removeProfilePhoto,
+  LANGUAGES,
   ROLES,
   setProfilePhoto,
   updateProfile,
 } from "../models/users.js";
+import { deactivateAccount, deactivationPlan } from "../models/deactivation.js";
 import { checkPhotos } from "../utils/photos.js";
 import { TRADES } from "../utils/people.js";
 import { requireAuth } from "../middleware/auth.js";
@@ -27,6 +29,7 @@ router.post("/register", async (req, res) => {
     role: { required: true, oneOf: ROLES },
     trade: { oneOf: Object.keys(TRADES) }, // workers only: required for them
     area: { max: 200 }, // workers only: where they work, e.g. "Barcelona"
+    language: { oneOf: LANGUAGES }, // the interface language they signed up in; default English
   });
   const user = await createUser(input);
   res.status(201).json({ token: signToken(user), user });
@@ -55,6 +58,7 @@ router.patch("/me", requireAuth, async (req, res) => {
   const input = validate(text, {
     name: { min: 1, max: 200 },
     phone: { max: 40 },
+    language: { oneOf: LANGUAGES },
     trade: { oneOf: Object.keys(TRADES) },
     area: { max: 200 },
     bio: { max: 1000 },
@@ -97,6 +101,18 @@ router.put("/me/photo", requireAuth, async (req, res) => {
 // DELETE /api/auth/me/photo: back to initials
 router.delete("/me/photo", requireAuth, async (req, res) => {
   res.json({ user: await removeProfilePhoto(req.user) });
+});
+
+// GET /api/auth/me/deactivation: what deactivating would do, and what's in the way (phase 6)
+router.get("/me/deactivation", requireAuth, async (req, res) => {
+  res.json(await deactivationPlan(req.user));
+});
+
+// POST /api/auth/me/deactivate  { currentPassword }  -> 204. Instant and final.
+router.post("/me/deactivate", requireAuth, async (req, res) => {
+  const input = validate(req.body, { currentPassword: { required: true, max: 200 } });
+  await deactivateAccount(req.user, input);
+  res.status(204).end();
 });
 
 export default router;

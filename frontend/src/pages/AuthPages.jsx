@@ -3,15 +3,18 @@ import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
 import { ErrorSummary, Field, useFocusFirstInvalid } from "../components/Status.jsx";
 import { TRADES } from "../labels.js";
+import { t } from "../i18n/index.js";
+import { translateMessage } from "../i18n/messages.js";
 
 /**
  * Where to go once signed in: back to the page that sent you to sign in (RequireAuth
  * puts it in location.state.from), or home. Used in ONE place per page, the
  * "if (user) <Navigate>" below, so signing in can't race against a second redirect.
  */
-// API field name -> label, in form order (for the error summary and focusing).
-const LOGIN_FIELDS = { email: "Email", password: "Password" };
-const SIGNUP_FIELDS = { role: "I am a…", trade: "Your trade", area: "Where you work", name: "Full name", email: "Email", password: "Password" };
+// API field names in form order (for focusing), and their labels (for the error summary).
+const LOGIN_FIELDS = ["email", "password"];
+const SIGNUP_FIELDS = ["role", "trade", "area", "name", "email", "password"];
+const fieldLabels = (fields) => Object.fromEntries(fields.map((f) => [f, t(`auth.field_${f}`)]));
 
 function useReturnPath() {
   const location = useLocation();
@@ -24,7 +27,7 @@ export function LoginPage() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  useFocusFirstInvalid(error, Object.keys(LOGIN_FIELDS));
+  useFocusFirstInvalid(error, LOGIN_FIELDS);
 
   if (user) return <Navigate to={returnTo} replace />;
   const fieldErrors = error?.fieldErrors ?? {};
@@ -43,12 +46,12 @@ export function LoginPage() {
 
   return (
     <div className="auth-card">
-      <h1>Welcome Back to FixIt</h1>
+      <h1>{t("auth.loginTitle")}</h1>
       <form onSubmit={onSubmit} className="stack" noValidate>
-        <Field label="Email" id="email" error={fieldErrors.email}>
+        <Field label={t("auth.email")} id="email" error={fieldErrors.email}>
           <input id="email" type="email" aria-required="true" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         </Field>
-        <Field label="Password" id="password" error={fieldErrors.password}>
+        <Field label={t("auth.password")} id="password" error={fieldErrors.password}>
           <input
             id="password"
             type="password"
@@ -58,13 +61,13 @@ export function LoginPage() {
             onChange={(e) => setForm({ ...form, password: e.target.value })}
           />
         </Field>
-        <ErrorSummary error={error} labels={LOGIN_FIELDS} failTitle="Couldn't sign in" />
+        <ErrorSummary error={error} labels={fieldLabels(LOGIN_FIELDS)} failTitle={t("auth.loginFailed")} />
         <button type="submit" disabled={busy}>
-          {busy ? "Signing in…" : "Sign in"}
+          {busy ? t("auth.signingIn") : t("auth.signIn")}
         </button>
       </form>
       <p className="muted">
-        New here? <Link to="/signup">Create an account</Link>
+        {t("auth.newHere")} <Link to="/signup">{t("auth.createAnAccount")}</Link>
       </p>
     </div>
   );
@@ -80,7 +83,7 @@ export function SignupPage() {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  useFocusFirstInvalid(error, Object.keys(SIGNUP_FIELDS));
+  useFocusFirstInvalid(error, SIGNUP_FIELDS);
 
   if (user) return <Navigate to={returnTo} replace />;
 
@@ -107,15 +110,11 @@ export function SignupPage() {
 
   return (
     <div className="auth-card">
-      <h1>Create your account</h1>
+      <h1>{t("auth.signupTitle")}</h1>
       <form onSubmit={onSubmit} className="stack" noValidate>
         <fieldset className={`role-picker${fieldErrors.role ? " role-picker--invalid" : ""}`} aria-describedby={fieldErrors.role ? "role-error" : undefined}>
-          <legend>I am a…</legend>
-          {[
-            ["tenant", "Tenant", "I rent a home and want to report problems and follow them up."],
-            ["landlord", "Landlord", "I own or manage properties and want to track repairs."],
-            ["worker", "Worker", "I do repairs (plumbing, electrics, handyman…) and landlords offer me jobs."],
-          ].map(([value, title, text]) => (
+          <legend>{t("auth.field_role")}</legend>
+          {["tenant", "landlord", "worker"].map((value) => [value, t(`auth.role_${value}`), t(`auth.role_${value}Text`)]).map(([value, title, text]) => (
             <label key={value} className={`role-option${form.role === value ? " role-option--selected" : ""}`}>
               <input type="radio" name="role" id={value === "tenant" ? "role" : undefined} value={value} checked={form.role === value} onChange={set("role")} />
               <span className="role-option__title">{title}</span>
@@ -124,15 +123,15 @@ export function SignupPage() {
           ))}
           {fieldErrors.role && (
             <small id="role-error" className="field__error role-picker__error">
-              {fieldErrors.role}
+              {translateMessage(fieldErrors.role)}
             </small>
           )}
         </fieldset>
         {form.role === "worker" && (
           <>
-            <Field label="Your trade" id="trade" hint="Landlords find workers by trade." error={fieldErrors.trade}>
+            <Field label={t("auth.field_trade")} id="trade" hint={t("auth.tradeHint")} error={fieldErrors.trade}>
               <select id="trade" aria-required="true" value={form.trade} onChange={set("trade")}>
-                <option value="">Choose…</option>
+                <option value="">{t("auth.choose")}</option>
                 {Object.entries(TRADES).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
@@ -140,18 +139,18 @@ export function SignupPage() {
                 ))}
               </select>
             </Field>
-            <Field label="Where you work (optional)" id="area" hint="e.g. Barcelona, L'Hospitalet" error={fieldErrors.area}>
+            <Field label={t("auth.areaOptional")} id="area" hint={t("auth.areaHint")} error={fieldErrors.area}>
               <input id="area" maxLength={200} value={form.area} onChange={set("area")} />
             </Field>
           </>
         )}
-        <Field label="Full name" id="name" error={fieldErrors.name}>
+        <Field label={t("auth.field_name")} id="name" error={fieldErrors.name}>
           <input id="name" aria-required="true" maxLength={200} autoComplete="name" value={form.name} onChange={set("name")} />
         </Field>
-        <Field label="Email" id="email" error={fieldErrors.email}>
+        <Field label={t("auth.email")} id="email" error={fieldErrors.email}>
           <input id="email" type="email" aria-required="true" autoComplete="email" value={form.email} onChange={set("email")} />
         </Field>
-        <Field label="Password" id="password" hint="At least 8 characters." error={fieldErrors.password}>
+        <Field label={t("auth.password")} id="password" hint={t("auth.passwordHint")} error={fieldErrors.password}>
           <input
             id="password"
             type="password"
@@ -161,13 +160,13 @@ export function SignupPage() {
             onChange={set("password")}
           />
         </Field>
-        <ErrorSummary error={error} labels={SIGNUP_FIELDS} failTitle="Couldn't create your account" />
+        <ErrorSummary error={error} labels={fieldLabels(SIGNUP_FIELDS)} failTitle={t("auth.signupFailed")} />
         <button type="submit" disabled={busy}>
-          {busy ? "Creating account…" : "Create account"}
+          {busy ? t("auth.creatingAccount") : t("auth.createAccount")}
         </button>
       </form>
       <p className="muted">
-        Already have an account? <Link to="/login">Sign in</Link>
+        {t("auth.haveAccount")} <Link to="/login">{t("auth.signIn")}</Link>
       </p>
     </div>
   );

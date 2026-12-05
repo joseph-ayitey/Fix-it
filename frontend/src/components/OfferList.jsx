@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { CATEGORY_LABELS, ago } from "../labels.js";
 import { UrgencyBadge } from "./Badges.jsx";
 import { EmptyState, ErrorMessage } from "./Status.jsx";
+import { t } from "../i18n/index.js";
 
 /** One job offer for the worker: what the job is, and Accept / Decline. */
 function OfferCard({ offer, onAnswered }) {
@@ -50,40 +51,40 @@ function OfferCard({ offer, onAnswered }) {
         </span>
       </div>
       <p className="muted small">
-        From {offer.landlord.name} · {issue.city ?? "location shared on accepting"} · offered {ago(offer.createdAt)}
+        {t("offers.from", { name: offer.landlord.name })} · {issue.city ?? t("offers.locationOnAccept")} · {t("offers.offered", { ago: ago(offer.createdAt) })}
         {issue.photoCount > 0 && ` · 📷 ${issue.photoCount}`}
       </p>
       <p className="pre-wrap">{issue.description}</p>
       {offer.message && (
         <p className="offer-card__message">
-          <span className="muted small">Message from the landlord:</span>
+          <span className="muted small">{t("offers.messageFromLandlord")}</span>
           <br />
           {offer.message}
         </p>
       )}
-      <ErrorMessage error={error} title="Couldn't answer" />
+      <ErrorMessage error={error} title={t("offers.couldntAnswer")} />
       {declining ? (
         <form className="stack" onSubmit={decline}>
           <label className="field">
-            <span className="small">Reason (optional, helps the landlord)</span>
-            <input value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Fully booked this week" />
+            <span className="small">{t("offers.reasonLabel")}</span>
+            <input value={reason} maxLength={2000} onChange={(e) => setReason(e.target.value)} placeholder={t("offers.reasonPlaceholder")} />
           </label>
           <div className="button-row">
             <button type="submit" disabled={busy}>
-              Decline offer
+              {t("offers.declineOffer")}
             </button>
             <button type="button" className="button--ghost" onClick={() => setDeclining(false)} disabled={busy}>
-              Cancel
+              {t("offers.cancel")}
             </button>
           </div>
         </form>
       ) : (
         <div className="button-row">
           <button type="button" onClick={accept} disabled={busy}>
-            {busy ? "Accepting…" : "Accept job"}
+            {busy ? t("offers.accepting") : t("offers.accept")}
           </button>
           <button type="button" className="button--ghost" onClick={() => setDeclining(true)} disabled={busy}>
-            Decline
+            {t("offers.decline")}
           </button>
         </div>
       )}
@@ -93,9 +94,9 @@ function OfferCard({ offer, onAnswered }) {
 
 export default function OfferList({ offers, onAnswered }) {
   const pending = offers.filter((o) => o.status === "pending");
-  if (!pending.length) return <EmptyState>No job offers waiting. Landlords find you by your trade.</EmptyState>;
+  if (!pending.length) return <EmptyState>{t("offers.empty")}</EmptyState>;
   return (
-    <ul className="offer-list" aria-label="Job offers">
+    <ul className="offer-list" aria-label={t("offers.listLabel")}>
       {pending.map((o) => (
         <OfferCard key={o.id} offer={o} onAnswered={onAnswered} />
       ))}

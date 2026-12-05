@@ -12,11 +12,12 @@
 import { openIssuesForCheck } from "../models/issues.js";
 import {
   dangerSigns,
+  dangerSignsStep,
   daysAgo,
   duplicateMessage,
   rankSimilar,
+  openIssuesStep,
   rulesCheck,
-  similarIssuesSummary,
   suggestion,
   URGENCY_GUIDE,
   urgencyMessage,
@@ -58,7 +59,7 @@ function makeTools(report, openIssues) {
         const signs = dangerSigns(report);
         return {
           result: { dangerSignsFound: signs.map((s) => s.what), urgencyChosenByTenant: report.urgency, urgencyGuide: URGENCY_GUIDE },
-          summary: signs.length ? `Found: ${signs.map((s) => s.what).join(", ")}` : "No danger signs found",
+          step: dangerSignsStep(signs),
         };
       },
     },
@@ -77,7 +78,7 @@ function makeTools(report, openIssues) {
               wordOverlap: Math.round(score * 100) / 100,
             })),
           },
-          summary: similarIssuesSummary(openIssues, rankSimilar(report, openIssues)),
+          step: openIssuesStep(openIssues, rankSimilar(report, openIssues)),
         };
       },
     },
@@ -132,9 +133,9 @@ export async function runAgent({ model, report, openIssues, signal }) {
         messages.push({ role: "tool", tool_name: name ?? "unknown", content: JSON.stringify({ error: `no tool called ${name}` }) });
         continue;
       }
-      const { result, summary } = tool.run();
+      const { result, step } = tool.run();
       // Each tool's step is listed once, even if the model calls it again.
-      if (!toolsSeen.has(name)) steps.push({ action: name, summary });
+      if (!toolsSeen.has(name)) steps.push(step);
       toolsSeen.add(name);
       messages.push({ role: "tool", tool_name: name, content: JSON.stringify(result) });
     }
@@ -169,6 +170,8 @@ export async function runAgent({ model, report, openIssues, signal }) {
         .filter(Boolean)
         .join(", and ")
         .replace(/^./, (c) => c.toUpperCase()) || "Nothing to change",
+    suggestUrgent: verdict.suggestUrgent,
+    duplicateOf: duplicate?.id ?? null,
   });
   return { verdict, steps };
 }
@@ -180,7 +183,7 @@ function combine(report, rules, { verdict, steps }) {
 
   if (report.urgency !== "urgent" && (verdict.suggestUrgent || signs.length)) {
     const reason = verdict.urgencyReason || `It mentions ${signs[0]?.what ?? "a safety risk"}.`;
-    suggestions.push(suggestion("urgency", urgencyMessage(reason), { urgency: "urgent" }));
+    suggestions.push(suggestion("urgency", urgencyMessage(reason), { urgency: "urgent", signs: signs.map((s) => s.id) }));
   }
   if (verdict.duplicate) {
     suggestions.push(suggestion("duplicate", duplicateMessage(verdict.duplicate, verdict.duplicateReason), { issue: verdict.duplicate }));
@@ -207,6 +210,7 @@ export async function checkReport(tenant, report, { model = null, timeoutMs = DE
     if (signal?.aborted) throw err; // the tenant skipped the check: nobody is waiting for an answer
     const why = deadline.aborted ? `The AI took longer than ${Math.round(timeoutMs / 1000)} s` : "The AI wasn't available";
     if (!deadline.aborted) logError(`report check: ${err.message}`);
-    return { ...rules, steps: [...rules.steps, { action: "ai_unavailable", summary: `${why}, so the built-in rules checked it` }] };
+    const step = { action: "ai_unavailable", summary: `${why}, so the built-in rules checked it`, timeoutSeconds: deadline.aborted ? Math.round(timeoutMs / 1000) : null };
+    return { ...rules, steps: [...rules.steps, step] };
   }
 }

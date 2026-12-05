@@ -19,5 +19,7 @@ contract, write a record here, and only then change the code.
 | [0008](0008-opentelemetry-grafana.md) | Telemetry with OpenTelemetry, viewed in Grafana, off by default | Accepted |
 | [0009](0009-deploy-vercel-neon.md) | Deploy to Vercel (website + API) and Neon (PostgreSQL), photos in the database | Accepted |
 | [0010](0010-profiles.md) | Profiles, profile photos, and contact details on an issue | Accepted |
+| [0011](0011-interface-languages.md) | The interface in English, Spanish and French | Accepted |
+| [0012](0012-account-deactivation.md) | Deactivating an account: instant, final, history kept under an anonymous name | Accepted |
 
 Template: **Status · Date · Context · Decision · Alternatives considered · Consequences.**

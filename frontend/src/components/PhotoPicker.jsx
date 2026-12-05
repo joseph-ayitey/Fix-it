@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { t } from "../i18n/index.js";
 
 // Must match backend/src/utils/photos.js (the server enforces it; this just saves a
 // wasted upload and gives the message before the user hits Send).
@@ -10,7 +11,7 @@ export const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/g
  * Choose up to 5 photos, with thumbnails and a remove button for each.
  * Controlled: `files` is a File[]; `onChange(nextFiles)`.
  */
-export default function PhotoPicker({ files, onChange, disabled, compact = false, label = "Photos (optional)" }) {
+export default function PhotoPicker({ files, onChange, disabled, compact = false, label = t("photos.optional") }) {
   const inputId = useId();
   const inputRef = useRef(null);
   const [problem, setProblem] = useState(null);
@@ -24,17 +25,17 @@ export default function PhotoPicker({ files, onChange, disabled, compact = false
     const issues = [];
     const ok = picked.filter((f) => {
       if (!ACCEPTED_TYPES.includes(f.type)) {
-        issues.push(`${f.name}: only JPEG, PNG, WebP or GIF`);
+        issues.push(t("photos.wrongType", { name: f.name }));
         return false;
       }
       if (f.size > MAX_PHOTO_BYTES) {
-        issues.push(`${f.name}: larger than 8 MB`);
+        issues.push(t("photos.tooLarge", { name: f.name }));
         return false;
       }
       return true;
     });
     const room = MAX_PHOTOS - files.length;
-    if (ok.length > room) issues.push(`Only ${MAX_PHOTOS} photos allowed; extra ones were left out.`);
+    if (ok.length > room) issues.push(t("photos.tooMany", { max: MAX_PHOTOS }));
     setProblem(issues.length ? issues.join(" · ") : null);
     if (ok.length && room > 0) onChange([...files, ...ok.slice(0, room)]);
   }
@@ -43,14 +44,14 @@ export default function PhotoPicker({ files, onChange, disabled, compact = false
     <div className={`photo-picker${compact ? " photo-picker--compact" : ""}`}>
       {!compact && <span className="photo-picker__label">{label}</span>}
       {previews.length > 0 && (
-        <ul className="photo-grid" aria-label="Selected photos">
+        <ul className="photo-grid" aria-label={t("photos.selected")}>
           {previews.map(({ file, url }, i) => (
             <li key={url} className="photo-grid__item">
               <img src={url} alt={file.name} />
               <button
                 type="button"
                 className="photo-grid__remove"
-                aria-label={`Remove ${file.name}`}
+                aria-label={t("photos.remove", { name: file.name })}
                 disabled={disabled}
                 onClick={() => onChange(files.filter((_, j) => j !== i))}
               >
@@ -73,9 +74,9 @@ export default function PhotoPicker({ files, onChange, disabled, compact = false
             disabled={disabled}
           />
           <label htmlFor={inputId} className={`button button--ghost button--small${disabled ? " is-disabled" : ""}`}>
-            {compact ? "📷 Attach photo" : files.length ? "Add more photos" : "📷 Add photos"}
+            {compact ? t("photos.attach") : files.length ? t("photos.addMore") : t("photos.add")}
           </label>
-          {!compact && <small className="muted"> Up to {MAX_PHOTOS}, 8 MB each. A clear photo helps your landlord send the right person.</small>}
+          {!compact && <small className="muted"> {t("photos.hint", { max: MAX_PHOTOS })}</small>}
         </>
       )}
       {problem && (

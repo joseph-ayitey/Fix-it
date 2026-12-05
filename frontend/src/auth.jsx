@@ -3,6 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { api, setUnauthorizedHandler, tokenStore } from "./api.js";
 import { Loading } from "./components/Status.jsx";
 import { clearAvatarCache } from "./components/Avatar.jsx";
+import { getLanguage } from "./i18n/index.js";
 
 const AuthContext = createContext(null);
 
@@ -42,7 +43,8 @@ export function AuthProvider({ children }) {
       user: state.user,
       status: state.status,
       signIn: async (email, password) => accept(await api.login({ email, password })),
-      signUp: async (input) => accept(await api.register(input)),
+      // A new account starts in the language the visitor was using (roadmap phase 5).
+      signUp: async (input) => accept(await api.register({ ...input, language: getLanguage() })),
       /** Save profile changes and update the signed-in user everywhere in the UI. */
       updateProfile: async (changes) => {
         const { user } = await api.updateMe(changes);

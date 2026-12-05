@@ -31,8 +31,9 @@ before(async () => {
       body: { propertyId: property.id, title: "Boiler is off", description: "No hot water since this morning.", category: "heating" },
     })
   ).body;
-  const offer = (await ctx.api("POST", "/offers", { token: landlord.token, body: { issueId: issue.id, workerId: worker.user.id } })).body;
-  await ctx.api("POST", `/offers/${offer.id}/accept`, { token: worker.token });
+  await ctx.api("POST", "/offers", { token: landlord.token, body: { issueId: issue.id, workerId: worker.user.id } });
+  const offer = (await ctx.api("GET", "/offers", { token: worker.token })).body.items.find((o) => o.issue.id === issue.id);
+  assert.equal((await ctx.api("POST", `/offers/${offer.id}/accept`, { token: worker.token })).status, 200);
 
   await patchMe(landlord, { phone: "+34 600 000 001", company: "Garcia Lets" });
   await patchMe(tenant, { phone: "+34 600 000 002", accessNotes: "Ring bell 2, there's a dog", visitTimes: "Weekdays after 17:00" });
@@ -175,4 +176,15 @@ test("once an issue is closed, nobody gets phone numbers or access notes any mor
   const t = people.find((p) => p.role === "tenant");
   assert.equal(t.phone, null);
   assert.equal(t.accessNotes, null);
+});
+
+test("the interface language: chosen at sign-up, English by default, changeable, and only en/es/fr", async () => {
+  const fr = await ctx.signUp("tenant", { language: "fr" });
+  assert.equal(fr.user.language, "fr");
+  assert.equal((await ctx.signUp("landlord")).user.language, "en");
+
+  const changed = await patchMe(fr, { language: "es" });
+  assert.equal(changed.body.user.language, "es");
+  assert.equal((await ctx.api("GET", "/auth/me", { token: fr.token })).body.user.language, "es");
+  assert.equal((await patchMe(fr, { language: "de" })).status, 400);
 });

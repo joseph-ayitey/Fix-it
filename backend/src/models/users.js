@@ -11,11 +11,22 @@ import { randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { iso, one, PG } from "../db/index.js";
 import { badRequest, conflict, notFound } from "../utils/errors.js";
+import { isFormerName } from "../utils/people.js";
+
+/** "Former tenant" and the like are kept for deactivated accounts (roadmap phase 6). */
+function refuseFormerName(name) {
+  if (name != null && isFormerName(name)) {
+    throw badRequest("that name is kept for deactivated accounts", [{ field: "name", message: "is kept for deactivated accounts" }]);
+  }
+}
 
 const scrypt = promisify(scryptCb);
 const KEY_LENGTH = 64;
 
 export const ROLES = ["landlord", "tenant", "worker"];
+
+/** The interface languages (migration 006). */
+export const LANGUAGES = ["en", "es", "fr"];
 
 /** The fields only one role has, as API name -> column. */
 const ROLE_FIELDS = {
@@ -28,6 +39,7 @@ const ROLE_FIELDS = {
 const PROFILE_COLUMNS = {
   name: "name",
   phone: "phone",
+  language: "language",
   trade: "trade",
   area: "area",
   ...ROLE_FIELDS.worker,
@@ -69,6 +81,7 @@ export function toPublicUser(row) {
     name: row.name,
     role: row.role,
     phone: row.phone ?? null,
+    language: row.language ?? "en",
     photoUrl: photoUrl(row.id, row.photo_updated_at),
     createdAt: iso(row.created_at),
   };
@@ -78,7 +91,8 @@ export function toPublicUser(row) {
   return user;
 }
 
-export async function createUser({ email, name, password, role, trade = null, area = null }) {
+export async function createUser({ email, name, password, role, trade = null, area = null, language = null }) {
+  refuseFormerName(name);
   if (role === "worker" && !trade) {
     throw badRequest("workers need to choose their trade", [{ field: "trade", message: "is required for workers" }]);
   }
@@ -88,8 +102,8 @@ export async function createUser({ email, name, password, role, trade = null, ar
   const passwordHash = await hashPassword(password);
   try {
     const row = await one(
-      `INSERT INTO users (email, name, password_hash, role, trade, area) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [email, name, passwordHash, role, trade, area],
+      `INSERT INTO users (email, name, password_hash, role, trade, area, language) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [email, name, passwordHash, role, trade, area, language ?? "en"],
     );
     return toPublicUser(row);
   } catch (err) {
@@ -113,6 +127,8 @@ export async function updateProfile(user, changes) {
   }
   if (user.role === "worker" && "trade" in changes && changes.trade === null) errors.push({ field: "trade", message: "is required for workers" });
   if ("name" in changes && changes.name === null) errors.push({ field: "name", message: "is required" });
+  if ("name" in changes && changes.name !== null && isFormerName(changes.name)) errors.push({ field: "name", message: "is kept for deactivated accounts" });
+  if ("language" in changes && changes.language === null) errors.push({ field: "language", message: "is required" });
   if ("available" in changes && changes.available === null) errors.push({ field: "available", message: "must be true or false" });
   if (errors.length) throw badRequest(errors.map((e) => `${e.field} ${e.message}`).join("; "), errors);
 
@@ -128,7 +144,7 @@ export async function updateProfile(user, changes) {
 }
 
 /** Check the password of a signed-in user before a sensitive change. Throws 400 if wrong. */
-async function requirePassword(userId, password) {
+export async function requirePassword(userId, password) {
   const row = await one(`SELECT password_hash FROM users WHERE id = $1`, [userId]);
   if (!row || !(await passwordMatches(password, row.password_hash))) {
     throw badRequest("your current password is incorrect", [{ field: "currentPassword", message: "is incorrect" }]);
@@ -209,8 +225,9 @@ export async function authenticate(email, password) {
   return (await passwordMatches(password, row.password_hash)) ? toPublicUser(row) : null;
 }
 
+/** An active account by id; a deactivated one is treated as gone (its tokens stop working). */
 export async function findUserById(id) {
-  return toPublicUser(await one(`${SELECT_USER} WHERE u.id = $1`, [id]));
+  return toPublicUser(await one(`${SELECT_USER} WHERE u.id = $1 AND u.deactivated_at IS NULL`, [id]));
 }
 
 export async function findUserByEmail(email) {

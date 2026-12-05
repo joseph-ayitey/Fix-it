@@ -20,4 +20,6 @@ URL.revokeObjectURL ??= () => {};
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  localStorage.removeItem("fixit-language"); // each test starts in English (i18n/index.js)
+  sessionStorage.clear(); // e.g. the goodbye after deactivating (DeactivatedNotice.jsx)
 });

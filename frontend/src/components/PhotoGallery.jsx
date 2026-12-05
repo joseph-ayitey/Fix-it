@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { t } from "../i18n/index.js";
 
 /** One protected photo: fetched with the sign-in token, shown from an object URL. */
 function AuthPhoto({ photo, onOpen }) {
@@ -24,10 +25,10 @@ function AuthPhoto({ photo, onOpen }) {
     };
   }, [photo.url]);
 
-  if (failed) return <span className="photo-grid__missing">Photo unavailable</span>;
-  if (!src) return <span className="photo-grid__loading" aria-label="Loading photo" />;
+  if (failed) return <span className="photo-grid__missing">{t("photos.unavailable")}</span>;
+  if (!src) return <span className="photo-grid__loading" aria-label={t("photos.loading")} />;
   return (
-    <button type="button" className="photo-grid__open" onClick={() => onOpen(src, photo.originalName)} aria-label={`Open ${photo.originalName}`}>
+    <button type="button" className="photo-grid__open" onClick={() => onOpen(src, photo.originalName)} aria-label={t("photos.open", { name: photo.originalName })}>
       <img src={src} alt={photo.originalName} />
     </button>
   );
@@ -48,7 +49,7 @@ export default function PhotoGallery({ photos }) {
   if (!photos?.length) return null;
   return (
     <>
-      <ul className="photo-grid" aria-label="Photos">
+      <ul className="photo-grid" aria-label={t("photos.photos")}>
         {photos.map((p) => (
           <li key={p.id} className="photo-grid__item">
             <AuthPhoto photo={p} onOpen={(src, name) => setOpen({ src, name })} />
@@ -60,7 +61,7 @@ export default function PhotoGallery({ photos }) {
           <figure>
             <img src={open.src} alt={open.name} />
             <figcaption>
-              {open.name} · <span className="muted">click anywhere or press Esc to close</span>
+              {open.name} · <span className="muted">{t("photos.closeHint")}</span>
             </figcaption>
           </figure>
         )}

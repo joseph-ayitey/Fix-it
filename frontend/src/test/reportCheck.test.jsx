@@ -5,6 +5,8 @@ import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../auth.jsx";
 import App from "../App.jsx";
 import { tokenStore } from "../api.js";
+import { loadLanguage, setLanguage } from "../i18n/index.js";
+import { ReportCheckReview } from "../components/ReportCheck.jsx";
 import { fakeFetch, page, problem, sampleIssue, sampleProperty, tenantUser } from "./fakeFetch.js";
 
 // The report check (decision record 0005): runs when Send is pressed, shows suggestions,
@@ -30,12 +32,14 @@ const URGENT = {
   message: "It mentions water leaking. Urgent issues go to the top of your landlord's inbox: mark it as Urgent?",
   urgency: "urgent",
   issue: null,
+  signs: ["water"],
 };
 const DUPLICATE = {
   kind: "duplicate",
   message: 'This looks like "Ceiling leak" (#55), which you reported 3 days ago and is still open.',
   urgency: null,
   issue: { id: 55, title: "Ceiling leak", status: "open", createdAt: "2026-11-29T10:00:00.000Z" },
+  signs: [],
 };
 
 /** Signed in as a tenant with one home; `check` answers the report check. Returns what was sent. */
@@ -159,5 +163,63 @@ describe("report check", () => {
 
     await screen.findByText(/Sent. Your landlord can see it now/);
     expect(sent.reports).toHaveLength(1);
+  });
+});
+
+describe("the report check in Spanish and French", () => {
+  const result = {
+    checkedBy: "rules",
+    suggestions: [
+      { kind: "safety", message: "If you smell gas: ... call 112.", urgency: null, issue: null, signs: ["gas"] },
+      { ...URGENT, signs: ["gas", "water"] },
+      { ...DUPLICATE, issue: { ...DUPLICATE.issue, createdAt: new Date().toISOString() } },
+    ],
+    steps: [
+      { action: "check_danger_signs", summary: "Found: a smell of gas, water leaking", signs: ["gas", "water"] },
+      { action: "find_my_open_issues", summary: "2 open issues at this home, 1 looking similar", openIssues: 2, similar: 1 },
+      { action: "ai_unavailable", summary: "The AI took longer than 90 s, so the built-in rules checked it", timeoutSeconds: 90 },
+    ],
+  };
+  const show = () =>
+    render(
+      <MemoryRouter>
+        <ReportCheckReview result={result} onApplyUrgency={() => {}} onSend={() => {}} onEdit={() => {}} />
+      </MemoryRouter>,
+    );
+
+  it("writes the safety advice, the urgency reason and the repeat in Spanish", async () => {
+    await loadLanguage("es");
+    setLanguage("es");
+    try {
+      show();
+      expect(screen.getByText(/Si huele a gas: .* llama al 112\./)).toBeInTheDocument();
+      expect(screen.getByText(/^Menciona olor a gas\. .*¿la marcas como urgente\?$/)).toBeInTheDocument();
+      expect(screen.getByText(/«Ceiling leak» \(#55\), que comunicaste hoy y que sigue abierta/)).toBeInTheDocument();
+      expect(screen.getByText("Encontrado: olor a gas y una fuga de agua")).toBeInTheDocument();
+      expect(screen.getByText("2 incidencias abiertas en esta vivienda, 1 parecida")).toBeInTheDocument();
+      expect(screen.getByText(/La IA ha tardado más de 90 s/)).toBeInTheDocument();
+      expect(screen.queryByText(/smell|leaking|Urgent issues/)).not.toBeInTheDocument();
+    } finally {
+      setLanguage("en");
+    }
+  });
+
+  it("writes them in French too", async () => {
+    await loadLanguage("fr");
+    setLanguage("fr");
+    try {
+      show();
+      expect(screen.getByText(/Si vous sentez une odeur de gaz : .* appelez le 112\./)).toBeInTheDocument();
+      expect(screen.getByText(/^Le signalement mentionne une odeur de gaz\./)).toBeInTheDocument();
+      expect(screen.getByText(/« Ceiling leak » \(n° 55\), que vous avez signalé aujourd'hui/)).toBeInTheDocument();
+    } finally {
+      setLanguage("en");
+    }
+  });
+
+  it("keeps the server's English (which may hold the AI's own reason) in English", () => {
+    show();
+    expect(screen.getByText("If you smell gas: ... call 112.")).toBeInTheDocument();
+    expect(screen.getByText(URGENT.message)).toBeInTheDocument();
   });
 });

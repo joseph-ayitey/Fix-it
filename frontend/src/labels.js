@@ -1,24 +1,21 @@
-// Human wording for the API's enum values, kept in one place.
+// Human wording for the API's enum values, kept in one place. The words themselves are
+// in i18n/locales/<language>/labels.js (roadmap phase 5). The maps below look the word up
+// each time they're read, so STATUS_LABELS[status] is always in the current language.
 
-export const STATUS_LABELS = {
-  open: "Open",
-  in_progress: "In progress",
-  resolved: "Resolved: awaiting tenant",
-  closed: "Closed",
-};
+import { formatNumber, locale, t } from "./i18n/index.js";
 
-export const STATUS_SHORT = { open: "Open", in_progress: "In progress", resolved: "Resolved", closed: "Closed" };
+/** { key: translated text } for every key, read fresh on each access (and by Object.entries). */
+function translatedMap(prefix, keys) {
+  const map = {};
+  for (const key of keys) Object.defineProperty(map, key, { enumerable: true, get: () => t(`labels.${prefix}_${key}`) });
+  return Object.freeze(map);
+}
 
-export const CATEGORY_LABELS = {
-  plumbing: "Plumbing / leaks",
-  electrical: "Electrical",
-  heating: "Heating / hot water",
-  appliance: "Appliance",
-  structural: "Walls, windows, doors, roof",
-  pest: "Pests / damp / mould",
-  security: "Locks & security",
-  other: "Other",
-};
+const STATUSES = ["open", "in_progress", "resolved", "closed"];
+export const STATUS_LABELS = translatedMap("status", STATUSES);
+export const STATUS_SHORT = translatedMap("statusShort", STATUSES);
+
+export const CATEGORY_LABELS = translatedMap("category", ["plumbing", "electrical", "heating", "appliance", "structural", "pest", "security", "other"]);
 
 /**
  * The main menu links each role sees, in order. A label of null means that role has no
@@ -26,31 +23,33 @@ export const CATEGORY_LABELS = {
  */
 export function navLinks(role) {
   return [
-    { to: "/issues", label: role === "worker" ? "Jobs" : "Issues" },
-    { to: "/properties", label: { landlord: "Properties", tenant: "My home" }[role] ?? null },
-    { to: "/team", label: { landlord: "Team", worker: "Landlords" }[role] ?? null },
+    { to: "/issues", label: t(role === "worker" ? "labels.nav_jobs" : "labels.nav_issues") },
+    { to: "/properties", label: { landlord: t("labels.nav_properties"), tenant: t("labels.nav_myHome") }[role] ?? null },
+    { to: "/team", label: { landlord: t("labels.nav_team"), worker: t("labels.nav_landlords") }[role] ?? null },
   ].filter((link) => link.label);
 }
 
-export const URGENCY_LABELS = { low: "Low", normal: "Normal", urgent: "Urgent" };
+const URGENCIES = ["low", "normal", "urgent"];
+export const URGENCY_LABELS = translatedMap("urgency", URGENCIES);
+export const URGENCY_HINTS = translatedMap("urgencyHint", URGENCIES);
 
-export const URGENCY_HINTS = {
-  low: "Annoying but can wait: a sticking drawer, a cosmetic crack.",
-  normal: "Needs fixing soon: a broken appliance, a slow drain.",
-  urgent: "Safety risk or a home that isn't livable: active leak, no heat or hot water, a broken lock, exposed wiring.",
-};
+// The keys must match backend/src/utils/people.js.
+const TRADE_KEYS = ["plumber", "electrician", "heating_engineer", "appliance_repair", "builder", "locksmith", "pest_control", "handyman"];
+export const TRADES = translatedMap("trade", TRADE_KEYS);
 
-// Must match backend/src/utils/people.js.
-export const TRADES = {
-  plumber: "Plumber",
-  electrician: "Electrician",
-  heating_engineer: "Heating engineer",
-  appliance_repair: "Appliance repair",
-  builder: "Builder",
-  locksmith: "Locksmith",
-  pest_control: "Pest control",
-  handyman: "Handyman",
-};
+// The API sends some trades as English words only ("tradeLabel": "Plumber"). This finds
+// the trade for such a word, to show it in the current language.
+const ENGLISH_TRADES = { plumber: "Plumber", electrician: "Electrician", heating_engineer: "Heating engineer", appliance_repair: "Appliance repair", builder: "Builder", locksmith: "Locksmith", pest_control: "Pest control", handyman: "Handyman" };
+
+/** An API `tradeLabel` ("Plumber") in the current language; unknown words are kept as they are. */
+export function tradeName(tradeLabel) {
+  if (!tradeLabel) return tradeLabel;
+  const key = Object.keys(ENGLISH_TRADES).find((k) => ENGLISH_TRADES[k] === tradeLabel);
+  return key ? TRADES[key] : tradeLabel;
+}
+
+/** "Landlord", "Tenant", "Worker" */
+export const ROLE_LABELS = translatedMap("role", ["landlord", "tenant", "worker"]);
 
 /** The trade pre-selected in "Find a worker" for each issue category. */
 export const TRADE_FOR_CATEGORY = {
@@ -65,18 +64,17 @@ export const TRADE_FOR_CATEGORY = {
 };
 
 /** What each status button says, from the viewer's point of view. */
+const TRANSITIONS = { tenant: ["closed", "open"], sendBack: ["in_progress", "closed"], work: ["in_progress", "resolved"] };
+
 export function transitionLabel(to, role, fromStatus) {
-  if (role === "tenant") return { closed: "Withdraw (no longer needed)", open: "Still not fixed: reopen" }[to] ?? to;
-  if (role === "landlord" && fromStatus === "resolved") {
-    return { in_progress: "Send back: not done properly", closed: "Close (tenant hasn't replied in 7 days)" }[to] ?? to;
-  }
-  return { in_progress: "Start work", resolved: "Mark as fixed" }[to] ?? to;
+  const group = role === "tenant" ? "tenant" : role === "landlord" && fromStatus === "resolved" ? "sendBack" : "work";
+  return TRANSITIONS[group].includes(to) ? t(`labels.transition_${group}_${to}`) : to;
 }
 
 /** "Marc R. · Plumber" */
 export function workerLabel(worker) {
   if (!worker) return null;
-  return worker.tradeLabel ? `${worker.name} · ${worker.tradeLabel}` : worker.name;
+  return worker.tradeLabel ? `${worker.name} · ${tradeName(worker.tradeLabel)}` : worker.name;
 }
 
 /** Who still has to confirm a resolved issue: e.g. ["tenant", "landlord"]. */
@@ -89,25 +87,23 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/** "3 days", "5 hours", "just now" */
+/** "3 days", "5 hours", "less than a minute" */
 export function duration(ms) {
-  if (ms < MINUTE) return "less than a minute";
-  if (ms < HOUR) return plural(Math.floor(ms / MINUTE), "minute");
-  if (ms < DAY) return plural(Math.floor(ms / HOUR), "hour");
-  return plural(Math.floor(ms / DAY), "day");
+  if (ms < MINUTE) return t("labels.lessThanAMinute");
+  if (ms < HOUR) return t("labels.minutes", { count: Math.floor(ms / MINUTE) });
+  if (ms < DAY) return t("labels.hours", { count: Math.floor(ms / HOUR) });
+  return t("labels.days", { count: Math.floor(ms / DAY) });
 }
 
+/** "3 days ago", "just now" */
 export function ago(iso, now = Date.now()) {
   const ms = now - Date.parse(iso);
-  return ms < MINUTE ? "just now" : `${duration(ms)} ago`;
+  return ms < MINUTE ? t("labels.justNow") : t("labels.ago", { duration: duration(ms) });
 }
 
-function plural(n, word) {
-  return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
-
+/** A date and time in the current language, day before month: "4 Dec 2026, 21:24". */
 export function formatDate(iso) {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return new Date(iso).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" });
 }
 
 /**
@@ -115,25 +111,21 @@ export function formatDate(iso) {
  * argue about without FixIt: how long has it been waiting, and on whom.
  */
 export function waitingText(issue, now = Date.now()) {
-  if (issue.status === "closed") return `Closed ${ago(issue.closedAt, now)}`;
+  if (issue.status === "closed") return t("labels.waiting_closed", { ago: ago(issue.closedAt, now) });
   if (issue.status === "resolved") {
     const waiting = pendingConfirmations(issue);
-    const who = waiting.length === 2 ? "tenant and landlord" : waiting[0] ?? "confirmation";
-    return `Marked fixed ${ago(issue.resolvedAt, now)} · waiting for ${who} to confirm`;
+    const who = t(waiting.length === 2 ? "labels.waiting_who_both" : `labels.waiting_who_${waiting[0] ?? "none"}`);
+    return t("labels.waiting_resolved", { ago: ago(issue.resolvedAt, now), who });
   }
-  if (!issue.acknowledgedAt) return `No response from landlord for ${duration(now - Date.parse(issue.createdAt))}`;
+  if (!issue.acknowledgedAt) return t("labels.waiting_noResponse", { duration: duration(now - Date.parse(issue.createdAt)) });
   const responded = duration(Date.parse(issue.acknowledgedAt) - Date.parse(issue.createdAt));
-  return `Landlord responded after ${responded} · open for ${duration(now - Date.parse(issue.createdAt))}`;
+  return t("labels.waiting_responded", { responded, open: duration(now - Date.parse(issue.createdAt)) });
 }
 
 export const propertyName = (p) => p.label || p.streetAddress || p.addressInput || p.address;
 
 /** Issue inbox sort orders (GET /issues `sort`). */
-export const SORT_LABELS = {
-  priority: "Priority (needs attention first)",
-  newest: "Newest first",
-  updated: "Recently updated",
-};
+export const SORT_LABELS = translatedMap("sort", ["priority", "newest", "updated"]);
 
 /**
  * A median from GET /dashboard/stats, in hours, as words: "40 min", "5.5 hours",
@@ -141,16 +133,20 @@ export const SORT_LABELS = {
  */
 export function formatHours(hours) {
   if (hours === null || hours === undefined) return null;
-  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
-  if (hours < 48) return `${hours < 10 ? Math.round(hours * 10) / 10 : Math.round(hours)} hours`.replace(/^1 hours/, "1 hour");
+  if (hours < 1) return t("labels.hoursShort_min", { n: Math.max(1, Math.round(hours * 60)) });
+  if (hours < 48) {
+    const n = hours < 10 ? Math.round(hours * 10) / 10 : Math.round(hours);
+    return t("labels.hoursShort_hours", { count: n, n: formatNumber(n) });
+  }
   const days = hours / 24;
-  return `${days < 10 ? Math.round(days * 10) / 10 : Math.round(days)} days`;
+  const n = days < 10 ? Math.round(days * 10) / 10 : Math.round(days);
+  return t("labels.hoursShort_days", { count: n, n: formatNumber(n) });
 }
 
 /** "16 Nov" for a week start date ("2026-11-16", a date without a time). */
 export function shortDate(isoDate) {
   // Parse as UTC midnight and format in UTC, so the label is the same day in every time zone.
-  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
+  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString(locale(), { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
 /**
@@ -159,31 +155,35 @@ export function shortDate(isoDate) {
  */
 export function describeActivity(event) {
   const photos = event.photoCount ?? 0;
-  const withPhotos = photos ? ` with ${photos} photo${photos === 1 ? "" : "s"}` : "";
-  const worker = event.subject ? `${event.subject.name}${event.subject.tradeLabel ? ` (${event.subject.tradeLabel})` : ""}` : "a worker";
+  const withPhotos = photos ? t("labels.withPhotos", { count: photos }) : "";
+  const worker = event.subject
+    ? `${event.subject.name}${event.subject.tradeLabel ? ` (${tradeName(event.subject.tradeLabel)})` : ""}`
+    : t("labels.activity_aWorker");
   switch (event.type) {
     case "reported":
-      return `reported an issue${withPhotos}`;
+      return t("labels.activity_reported", { withPhotos });
     case "comment":
-      return event.excerpt ? `commented${withPhotos}` : `added ${photos} photo${photos === 1 ? "" : "s"}`;
+      return event.excerpt ? t("labels.activity_commented", { withPhotos }) : t("labels.activity_addedPhotos", { count: photos });
     case "status_change":
-      return event.toStatus ? `moved it to ${STATUS_SHORT[event.toStatus]}` : "changed the status";
+      return event.toStatus ? t("labels.activity_movedTo", { status: STATUS_SHORT[event.toStatus] }) : t("labels.activity_changedStatus");
     case "assigned":
-      return `assigned ${worker}`;
+      return t("labels.activity_assigned", { worker });
     case "unassigned":
-      return `took ${worker} off the job`;
+      return t("labels.activity_unassigned", { worker });
     case "confirmed":
-      return event.actor.role === "landlord" ? "approved the work" : "confirmed it's fixed";
+      return t(event.actor.role === "landlord" ? "labels.activity_approved" : "labels.activity_confirmed");
     case "offer_sent":
-      return `offered the job to ${worker}`;
+      return t("labels.activity_offerSent", { worker });
     case "offer_accepted":
-      return "accepted the job";
+      return t("labels.activity_offerAccepted");
     case "offer_declined":
-      return "declined the job";
+      return t("labels.activity_offerDeclined");
     case "offer_withdrawn":
-      return `withdrew the offer to ${worker}`;
+      return t("labels.activity_offerWithdrawn", { worker });
+    case "account_deactivated":
+      return t("labels.activity_deactivated");
     default:
-      return "updated the issue";
+      return t("labels.activity_updated");
   }
 }
 
@@ -198,4 +198,4 @@ export function pinState(p) {
   return "clear";
 }
 
-export const PIN_LABELS = { urgent: "Urgent issues open", open: "Open issues", clear: "All clear" };
+export const PIN_LABELS = translatedMap("pin", ["urgent", "open", "clear"]);

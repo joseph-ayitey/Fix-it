@@ -181,6 +181,52 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /auth/me/deactivation:
+    get:
+      tags: [Auth]
+      operationId: getDeactivationPlan
+      summary: What deactivating your account would do
+      description: |
+        Roadmap phase 6. For the profile page to explain, before anything happens, what
+        deactivating means for you: tenants leave their homes and their issues stay with
+        the landlord; workers' active jobs go back to the landlord; landlords can only
+        deactivate once no property has tenants or unfinished issues (`blockers`).
+      responses:
+        "200":
+          description: The plan.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeactivationPlan" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /auth/me/deactivate:
+    post:
+      tags: [Auth]
+      operationId: deactivateAccount
+      summary: Deactivate your account (instant and final)
+      description: |
+        Needs your password. At once: every sign-in to the account stops working, and its
+        personal details are erased (name becomes "Former tenant", "Former landlord" or
+        "Former worker"; email, password, phone, photo and profile fields are deleted). The
+        email can then be used for a new account. The repair history stays for the other
+        people on each issue, under the anonymous name. It can't be undone.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Deactivation" }
+      responses:
+        "204": { description: Deactivated. The token you used no longer works. }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409":
+          description: |
+            A landlord who still has homes with tenants or unfinished issues (see
+            `GET /auth/me/deactivation`), or an account deactivated a moment ago.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+
   /auth/me/photo:
     put:
       tags: [Auth]
@@ -1177,7 +1223,7 @@ components:
         geocoding: { type: string, enum: [enabled, disabled] }
     User:
       type: object
-      required: [id, email, name, role, createdAt]
+      required: [id, email, name, role, language, createdAt]
       additionalProperties: false
       properties:
         id: { type: integer }
@@ -1193,6 +1239,7 @@ components:
           type: [string, "null"]
           description: Workers only. Where they work, e.g. "Barcelona".
         phone: { type: [string, "null"] }
+        language: { $ref: "#/components/schemas/Language" }
         photoUrl:
           type: [string, "null"]
           description: Download it with your token (see getProfilePhoto); `null` = no photo, show initials.
@@ -1202,6 +1249,10 @@ components:
         accessNotes: { type: [string, "null"], description: "Tenants only: how a worker gets in, e.g. \"ring bell 2\"." }
         visitTimes: { type: [string, "null"], description: Tenants only. The best times to visit. }
         createdAt: { type: string, format: date-time }
+    Language:
+      type: string
+      enum: [en, es, fr]
+      description: The interface language (English, Spanish, French). The web app switches to it on sign-in.
     AuthResult:
       type: object
       required: [token, user]
@@ -1226,6 +1277,7 @@ components:
         role: { $ref: "#/components/schemas/Role" }
         trade: { $ref: "#/components/schemas/Trade" }
         area: { type: [string, "null"], maxLength: 200 }
+        language: { $ref: "#/components/schemas/Language" }
     LoginRequest:
       type: object
       required: [email, password]
@@ -1239,6 +1291,7 @@ components:
       additionalProperties: false
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
+        language: { $ref: "#/components/schemas/Language" }
         phone:
           type: [string, "null"]
           maxLength: 40
@@ -1258,6 +1311,42 @@ components:
       properties:
         currentPassword: { type: string, minLength: 1, maxLength: 200, writeOnly: true }
         newPassword: { type: string, minLength: 8, maxLength: 200, writeOnly: true }
+    Deactivation:
+      type: object
+      required: [currentPassword]
+      additionalProperties: false
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 200, writeOnly: true }
+    DeactivationPlan:
+      type: object
+      required: [role, canDeactivate, blockers, effects]
+      additionalProperties: false
+      properties:
+        role: { $ref: "#/components/schemas/Role" }
+        canDeactivate:
+          type: boolean
+          description: Always true for tenants and workers; for landlords, true once `blockers` is empty.
+        blockers:
+          description: Landlords only. Properties that still have tenants or issues that aren't closed.
+          type: array
+          items:
+            type: object
+            required: [propertyId, label, address, tenants, openIssues]
+            additionalProperties: false
+            properties:
+              propertyId: { type: integer }
+              label: { type: [string, "null"] }
+              address: { type: string }
+              tenants: { type: integer, minimum: 0 }
+              openIssues: { type: integer, minimum: 0, description: Issues that aren't closed yet. }
+        effects:
+          description: |
+            What would happen, as counts. Tenants: `homes` they'd leave, `activeIssues` that
+            stay with the landlord. Workers: `activeJobs` that go back to the landlord,
+            `pendingOffers` cancelled, `landlords` whose teams they leave. Landlords:
+            `properties`, `workers` let go.
+          type: object
+          additionalProperties: { type: integer, minimum: 0 }
     EmailChange:
       type: object
       required: [email, currentPassword]
@@ -1467,7 +1556,11 @@ components:
         type:
           type: string
           enum: [reported, comment, status_change, assigned, unassigned, confirmed,
-                 offer_sent, offer_accepted, offer_declined, offer_withdrawn]
+                 offer_sent, offer_accepted, offer_declined, offer_withdrawn, account_deactivated]
+          description: |
+            `account_deactivated`: the actor deactivated their account (roadmap phase 6). On a
+            tenant's issue, it stays with the landlord; on a worker's job, the job goes back
+            to the landlord to reassign.
         visibility: { $ref: "#/components/schemas/Visibility" }
         actor:
           type: object
@@ -1548,10 +1641,37 @@ components:
               action:
                 type: string
                 description: A tool the agent used (`check_danger_signs`, `find_my_open_issues`), `verdict`, or `ai_unavailable`.
-              summary: { type: string }
+              summary:
+                type: string
+                description: In English. The fields below say the same as data, for clients that show it in another language.
+              signs:
+                description: For `check_danger_signs`, the danger signs found.
+                type: array
+                items: { $ref: "#/components/schemas/DangerSign" }
+              openIssues:
+                description: For `find_my_open_issues`, how many open issues the tenant has at this home.
+                type: integer
+              similar:
+                description: For `find_my_open_issues`, how many of them look like the same problem.
+                type: integer
+              suggestUrgent:
+                description: For `verdict`, whether the AI suggests marking it Urgent.
+                type: boolean
+              duplicateOf:
+                description: For `verdict`, the issue the AI thinks it repeats, or null.
+                type: [integer, "null"]
+              timeoutSeconds:
+                description: For `ai_unavailable`, the time limit the AI went over, or null if it couldn't be reached.
+                type: [integer, "null"]
+    DangerSign:
+      description: |
+        Something in a report that suggests it's urgent. The rules recognise it in English,
+        Spanish and French.
+      type: string
+      enum: [gas, fire, water, heat, lock, electric, sewage]
     ReportSuggestion:
       type: object
-      required: [kind, message, urgency, issue]
+      required: [kind, message, urgency, issue, signs]
       additionalProperties: false
       properties:
         kind:
@@ -1560,7 +1680,15 @@ components:
         message:
           type: string
           maxLength: 600
-          description: What to tell the tenant, ready to show.
+          description: |
+            What to tell the tenant, ready to show, in English. Clients in another language
+            write their own from `kind`, `signs` and `issue`.
+        signs:
+          description: |
+            For `safety`, the danger signs the advice is about; for `urgency`, the danger
+            signs found (may be empty when the AI suggests it for another reason). Otherwise empty.
+          type: array
+          items: { $ref: "#/components/schemas/DangerSign" }
         urgency:
           description: For `urgency`, the urgency to switch to. Otherwise null.
           oneOf:
@@ -1898,7 +2026,11 @@ components:
         type:
           type: string
           enum: [reported, comment, status_change, assigned, unassigned, confirmed,
-                 offer_sent, offer_accepted, offer_declined, offer_withdrawn]
+                 offer_sent, offer_accepted, offer_declined, offer_withdrawn, account_deactivated]
+          description: |
+            `account_deactivated`: the actor deactivated their account (roadmap phase 6). On a
+            tenant's issue, it stays with the landlord; on a worker's job, the job goes back
+            to the landlord to reassign.
         visibility: { $ref: "#/components/schemas/Visibility" }
         createdAt: { type: string, format: date-time }
         actor:

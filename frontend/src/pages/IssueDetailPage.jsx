@@ -21,13 +21,14 @@ import {
   waitingText,
   workerLabel,
 } from "../labels.js";
+import { rich, t } from "../i18n/index.js";
 
 /**
  * An action's error. A 409 means the issue changed under us (someone else acted a
  * moment ago, or the offer was already answered): offer to reload it, then decide again.
  */
 function ActionError({ error, title, onReload }) {
-  return <ErrorMessage error={error} title={title} onRetry={error?.status === 409 ? onReload : undefined} retryLabel="Reload the issue" />;
+  return <ErrorMessage error={error} title={title} onRetry={error?.status === 409 ? onReload : undefined} retryLabel={t("issue.reloadIssue")} />;
 }
 
 /** Runs an API action with busy/error state; `onDone` gets the result. */
@@ -69,13 +70,13 @@ function StatusActions({ issue, role, onChanged, onReload }) {
   const label = (to) => transitionLabel(to, role, issue.status);
   const help = pending?.noteRequired
     ? role === "tenant"
-      ? "Required: what's still wrong?"
-      : "Required: what isn't done properly? The worker sees this."
-    : "Optional: what was done, or when someone is coming. Everyone on the issue sees this.";
+      ? t("issue.noteRequiredTenant")
+      : t("issue.noteRequiredLandlord")
+    : t("issue.noteOptional");
 
   return (
     <div className="panel">
-      <h2 className="panel__title">{role === "tenant" ? "Your response" : "Update status"}</h2>
+      <h2 className="panel__title">{role === "tenant" ? t("issue.yourResponse") : t("issue.updateStatus")}</h2>
       {pending ? (
         <form
           className="stack"
@@ -93,20 +94,20 @@ function StatusActions({ issue, role, onChanged, onReload }) {
               {label(pending.to)}
             </button>
             <button type="button" className="button--ghost" onClick={() => setPending(null)} disabled={busy}>
-              Cancel
+              {t("issue.cancel")}
             </button>
           </div>
         </form>
       ) : (
         <div className="button-row">
-          {issue.allowedTransitions.map((t) => (
-            <button key={t.to} type="button" className={t.noteRequired || t.to === "closed" ? "button--ghost" : ""} onClick={() => setPending(t)}>
-              {label(t.to)}
+          {issue.allowedTransitions.map((tr) => (
+            <button key={tr.to} type="button" className={tr.noteRequired || tr.to === "closed" ? "button--ghost" : ""} onClick={() => setPending(tr)}>
+              {label(tr.to)}
             </button>
           ))}
         </div>
       )}
-      <ActionError error={error} title="Couldn't update" onReload={onReload} />
+      <ActionError error={error} title={t("issue.couldntUpdate")} onReload={onReload} />
     </div>
   );
 }
@@ -127,14 +128,14 @@ function ConfirmationPanel({ issue, role, onChanged, onReload }) {
       {issue.confirmations[who] && <span className="muted small"> · {formatDate(issue.confirmations[who])}</span>}
     </li>
   );
-  const buttonText = role === "landlord" ? "Approve the work" : "Confirm it's fixed";
+  const buttonText = role === "landlord" ? t("issue.approveWork") : t("issue.confirmFixed");
 
   return (
     <div className="panel panel--highlight">
-      <h2 className="panel__title">Confirming the fix</h2>
+      <h2 className="panel__title">{t("issue.confirmingTitle")}</h2>
       <ul className="checklist">
-        {row("tenant", "Tenant confirms it works")}
-        {row("landlord", "Landlord approves the work")}
+        {row("tenant", t("issue.tenantConfirms"))}
+        {row("landlord", t("issue.landlordApproves"))}
       </ul>
       {issue.canConfirm ? (
         <form
@@ -145,22 +146,22 @@ function ConfirmationPanel({ issue, role, onChanged, onReload }) {
           }}
         >
           <label className="field">
-            <span className="small">Note (optional)</span>
-            <input value={note} maxLength={5000} onChange={(e) => setNote(e.target.value)} placeholder={role === "landlord" ? "e.g. Invoice paid" : "e.g. All dry now, thanks!"} />
+            <span className="small">{t("issue.noteOptionalLabel")}</span>
+            <input value={note} maxLength={5000} onChange={(e) => setNote(e.target.value)} placeholder={role === "landlord" ? t("issue.confirmPlaceholderLandlord") : t("issue.confirmPlaceholderTenant")} />
           </label>
           <div>
             <button type="submit" disabled={busy}>
-              {busy ? "Saving…" : buttonText}
+              {busy ? t("issue.saving") : buttonText}
             </button>
           </div>
         </form>
       ) : (
         <p className="muted small">
-          {waiting.length ? `Waiting for the ${waiting.join(" and the ")}.` : ""}
-          {role === "worker" && " You'll see it close here once they've both confirmed."}
+          {waiting.length ? t(waiting.length === 2 ? "issue.waitingFor_both" : `issue.waitingFor_${waiting[0]}`) : ""}
+          {role === "worker" && t("issue.workerSeesClose")}
         </p>
       )}
-      <ActionError error={error} title="Couldn't confirm" onReload={onReload} />
+      <ActionError error={error} title={t("issue.couldntConfirm")} onReload={onReload} />
     </div>
   );
 }
@@ -193,17 +194,15 @@ function WorkerPanel({ issue, onChanged, onReload }) {
   if (issue.assignee) {
     return (
       <div className="panel">
-        <h2 className="panel__title">Worker</h2>
+        <h2 className="panel__title">{t("issue.workerTitle")}</h2>
         <p className="assignee-line">
-          <span>
-            <strong>{workerLabel(issue.assignee)}</strong> accepted this job
-          </span>
+          <span>{rich("issue.acceptedJob", { b: (text) => <strong>{text}</strong> }, { worker: workerLabel(issue.assignee) })}</span>
           <button type="button" className="button--ghost button--small" disabled={busy} onClick={() => run(() => api.unassignWorker(issue.id))}>
-            Unassign
+            {t("issue.unassign")}
           </button>
         </p>
-        <p className="muted small">Talk privately with them below: choose "Private" when commenting.</p>
-        <ActionError error={error} title="Couldn't unassign" onReload={onReload} />
+        <p className="muted small">{t("issue.talkPrivately")}</p>
+        <ActionError error={error} title={t("issue.couldntUnassign")} onReload={onReload} />
       </div>
     );
   }
@@ -211,56 +210,54 @@ function WorkerPanel({ issue, onChanged, onReload }) {
   if (pendingOffer) {
     return (
       <div className="panel">
-        <h2 className="panel__title">Worker</h2>
+        <h2 className="panel__title">{t("issue.workerTitle")}</h2>
         <p className="assignee-line">
-          <span>
-            Offer sent to <strong>{workerLabel(pendingOffer.worker)}</strong>, waiting for their answer
-          </span>
+          <span>{rich("issue.offerSent", { b: (text) => <strong>{text}</strong> }, { worker: workerLabel(pendingOffer.worker) })}</span>
           <button type="button" className="button--ghost button--small" disabled={busy} onClick={() => run(() => api.withdrawOffer(pendingOffer.id))}>
-            Withdraw
+            {t("issue.withdraw")}
           </button>
         </p>
-        <ActionError error={error} title="Couldn't withdraw" onReload={onReload} />
+        <ActionError error={error} title={t("issue.couldntWithdraw")} onReload={onReload} />
       </div>
     );
   }
 
   return (
     <div className="panel">
-      <h2 className="panel__title">Find a worker</h2>
+      <h2 className="panel__title">{t("issue.findWorker")}</h2>
       {lastAnswer?.status === "declined" && (
         <p className="small text-warning">
-          {lastAnswer.worker.name} declined{lastAnswer.response ? `: "${lastAnswer.response}"` : "."}
+          {lastAnswer.response ? t("issue.declinedWithReason", { name: lastAnswer.worker.name, reason: lastAnswer.response }) : t("issue.declined", { name: lastAnswer.worker.name })}
         </p>
       )}
       <label className="field">
-        <span className="small">Trade</span>
+        <span className="small">{t("issue.trade")}</span>
         <select value={trade} onChange={(e) => { setTrade(e.target.value); setWorkerId(null); }}>
           {Object.entries(TRADES).map(([v, label]) => (
             <option key={v} value={v}>
               {label}
-              {v === suggested ? " (suggested)" : ""}
+              {v === suggested ? t("issue.suggested") : ""}
             </option>
           ))}
         </select>
       </label>
-      <ErrorMessage error={found.error} title="Couldn't search" onRetry={found.reload} />
-      {found.loading && !found.data && <Skeleton variant="list" count={2} label="Finding workers…" />}
+      <ErrorMessage error={found.error} title={t("issue.couldntSearch")} onRetry={found.reload} />
+      {found.loading && !found.data && <Skeleton variant="list" count={2} label={t("issue.findingWorkers")} />}
       {found.data &&
         (found.data.items.length === 0 ? (
-          <p className="muted small">No {TRADES[trade].toLowerCase()} has signed up yet. Try another trade.</p>
+          <p className="muted small">{t("issue.noWorkersForTrade", { trade: TRADES[trade].toLowerCase() })}</p>
         ) : (
-          <ul className="worker-choices" aria-label="Workers">
+          <ul className="worker-choices" aria-label={t("issue.workersLabel")}>
             {found.data.items.map((w) => (
               <li key={w.id}>
                 <label className={`worker-choice${workerId === w.id ? " worker-choice--selected" : ""}`}>
                   <input type="radio" name="worker" checked={workerId === w.id} onChange={() => setWorkerId(w.id)} />
                   <span>
                     <strong>{w.name}</strong>
-                    {w.worksForYou && <span className="badge badge--status-resolved">Works for you</span>}
+                    {w.worksForYou && <span className="badge badge--status-resolved">{t("issue.worksForYou")}</span>}
                     <br />
                     <span className="muted small">
-                      {[w.area, `${w.completedJobs} done`, `${w.activeJobs} active`].filter(Boolean).join(" · ")}
+                      {[w.area, t("issue.doneCount", { count: w.completedJobs }), t("issue.activeCount", { count: w.activeJobs })].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                 </label>
@@ -277,17 +274,17 @@ function WorkerPanel({ issue, onChanged, onReload }) {
           }}
         >
           <label className="field">
-            <span className="small">Message to the worker (optional, the tenant doesn't see it)</span>
-            <textarea rows={2} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="e.g. Urgent, the tenant is home after 5pm" />
+            <span className="small">{t("issue.messageToWorker")}</span>
+            <textarea rows={2} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t("issue.messagePlaceholder")} />
           </label>
           <div>
             <button type="submit" disabled={busy}>
-              {busy ? "Sending…" : "Send job offer"}
+              {busy ? t("issue.sending") : t("issue.sendOffer")}
             </button>
           </div>
         </form>
       )}
-      <ActionError error={error} title="Couldn't send the offer" onReload={onReload} />
+      <ActionError error={error} title={t("issue.couldntSendOffer")} onReload={onReload} />
     </div>
   );
 }
@@ -314,43 +311,40 @@ function CommentForm({ issue, role, onAdded }) {
     >
       {canPost && (
         <fieldset className="visibility-toggle">
-          <legend className="visually-hidden">Who can see this comment</legend>
+          <legend className="visually-hidden">{t("issue.whoCanSee")}</legend>
           <label>
-            <input type="radio" name="visibility" value="shared" checked={visibility === "shared"} onChange={() => setVisibility("shared")} /> Everyone
+            <input type="radio" name="visibility" value="shared" checked={visibility === "shared"} onChange={() => setVisibility("shared")} /> {t("issue.everyone")}
           </label>
           <label>
-            <input type="radio" name="visibility" value="internal" checked={visibility === "internal"} onChange={() => setVisibility("internal")} /> 🔒 Private:
-            landlord &amp; worker only
+            <input type="radio" name="visibility" value="internal" checked={visibility === "internal"} onChange={() => setVisibility("internal")} /> {t("issue.privateOption")}
           </label>
         </fieldset>
       )}
       <label htmlFor="comment" className="visually-hidden">
-        Add a comment
+        {t("issue.addComment")}
       </label>
       <textarea
         id="comment"
         rows={3}
         maxLength={5000}
-        placeholder={visibility === "internal" ? "Private note (prices, instructions…)" : "Add a comment…"}
+        placeholder={visibility === "internal" ? t("issue.privatePlaceholder") : t("issue.commentPlaceholder")}
         className={visibility === "internal" ? "textarea--private" : ""}
         value={body}
         onChange={(e) => setBody(e.target.value)}
       />
-      <ErrorMessage error={error} title="Couldn't post" />
+      <ErrorMessage error={error} title={t("issue.couldntPost")} />
       <div className="comment-actions">
         <PhotoPicker files={photos} onChange={setPhotos} disabled={busy} compact />
         <button type="submit" disabled={busy || (!body.trim() && !photos.length)}>
-          {busy ? "Posting…" : visibility === "internal" ? "Post private note" : "Comment"}
+          {busy ? t("issue.posting") : visibility === "internal" ? t("issue.postPrivate") : t("issue.comment")}
         </button>
       </div>
     </form>
   );
 }
 
-const BANNERS = {
-  tenant: "It's been marked as fixed. Please check and confirm, or reopen it if the problem is still there.",
-  landlord: "It's been marked as fixed. Please approve the work, or send it back to the worker.",
-};
+/** The "please confirm" banner for whoever has to confirm a resolved issue. */
+const banner = (role) => (["tenant", "landlord"].includes(role) ? t(`issue.banner_${role}`) : null);
 
 export default function IssueDetailPage() {
   const { id } = useParams();
@@ -364,15 +358,15 @@ export default function IssueDetailPage() {
     const missing = [400, 404].includes(error.status);
     return (
       <>
-        <ErrorMessage error={error} title={missing ? "Issue not found" : "Couldn't load this issue"} onRetry={missing ? undefined : reload} />
-        <Link to="/issues">← All issues</Link>
+        <ErrorMessage error={error} title={missing ? t("issue.notFound") : t("issue.couldntLoad")} onRetry={missing ? undefined : reload} />
+        <Link to="/issues">{t("issue.allIssues")}</Link>
       </>
     );
   }
   if (!issue) {
     return (
       <div className="detail">
-        <Skeleton variant="block" height={220} label="Loading issue…" />
+        <Skeleton variant="block" height={220} label={t("issue.loading")} />
         <Skeleton variant="list" count={3} label="" />
       </div>
     );
@@ -384,7 +378,7 @@ export default function IssueDetailPage() {
   return (
     <>
       <p>
-        <Link to="/issues">← All issues</Link>
+        <Link to="/issues">{t("issue.allIssues")}</Link>
       </p>
 
       {location.state?.justReported &&
@@ -392,21 +386,21 @@ export default function IssueDetailPage() {
           // Idempotent-Replayed: true. The first attempt had reached the server (only its
           // response was lost), so no second issue was created.
           <div className="banner banner--info" role="status">
-            We'd already received this report, so nothing was sent twice. Here it is.
+            {t("issue.replayed")}
           </div>
         ) : (
           <div className="banner banner--success" role="status">
-            Sent. Your landlord can see it now, and you'll both follow it here.
+            {t("issue.justReported")}
           </div>
         ))}
       {location.state?.justAccepted && (
         <div className="banner banner--success" role="status">
-          Job accepted. You can now see the address, and talk privately with the landlord below.
+          {t("issue.justAccepted")}
         </div>
       )}
-      {issue.canConfirm && BANNERS[user.role] && (
+      {issue.canConfirm && banner(user.role) && (
         <div className="banner banner--info" role="status">
-          {BANNERS[user.role]}
+          {banner(user.role)}
         </div>
       )}
 
@@ -427,30 +421,30 @@ export default function IssueDetailPage() {
             <PhotoGallery photos={issue.events.find((e) => e.type === "reported")?.photos} />
             <dl className="meta-list small">
               <div>
-                <dt>Property</dt>
+                <dt>{t("issue.metaProperty")}</dt>
                 <dd>
                   <Link to={`/properties/${issue.property.id}`}>{property}</Link>
                 </dd>
               </div>
               <div>
-                <dt>Reported by</dt>
+                <dt>{t("issue.metaReportedBy")}</dt>
                 <dd>
-                  {issue.reporter.id === user.id ? "You" : issue.reporter.name}, {formatDate(issue.createdAt)}
+                  {issue.reporter.id === user.id ? t("common.you") : issue.reporter.name}, {formatDate(issue.createdAt)}
                 </dd>
               </div>
               <div>
-                <dt>Status</dt>
+                <dt>{t("issue.metaStatus")}</dt>
                 <dd>{STATUS_LABELS[issue.status]}</dd>
               </div>
               <div>
-                <dt>Worker</dt>
+                <dt>{t("issue.metaWorker")}</dt>
                 <dd>
-                  {issue.assignee ? (issue.assignee.id === user.id ? "You" : workerLabel(issue.assignee)) : <span className="muted">Not assigned yet</span>}
-                  {issue.assignee && issue.assignedAt && <span className="muted"> · since {ago(issue.assignedAt)}</span>}
+                  {issue.assignee ? (issue.assignee.id === user.id ? t("common.you") : workerLabel(issue.assignee)) : <span className="muted">{t("issue.notAssigned")}</span>}
+                  {issue.assignee && issue.assignedAt && <span className="muted"> · {t("issue.since", { ago: ago(issue.assignedAt) })}</span>}
                 </dd>
               </div>
               <div>
-                <dt>Last update</dt>
+                <dt>{t("issue.metaLastUpdate")}</dt>
                 <dd>
                   <time dateTime={issue.updatedAt} title={formatDate(issue.updatedAt)}>
                     {ago(issue.updatedAt)}
@@ -466,12 +460,12 @@ export default function IssueDetailPage() {
         </div>
 
         <section>
-          <h2>History</h2>
+          <h2>{t("issue.history")}</h2>
           <Timeline events={issue.events} viewerId={user.id} people={issue.people} />
           {issue.status !== "closed" ? (
             <CommentForm issue={issue} role={user.role} onAdded={setData} />
           ) : (
-            <p className="muted small">This issue is closed. If the problem comes back, report a new issue.</p>
+            <p className="muted small">{t("issue.closedText")}</p>
           )}
         </section>
       </div>

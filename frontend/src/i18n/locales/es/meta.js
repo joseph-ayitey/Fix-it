@@ -1,0 +1,16 @@
+export default {
+  home: "FixIt: reparaciones en casa, resueltas, para propietarios, inquilinos y profesionales",
+  login: "Iniciar sesión",
+  signup: "Crea tu cuenta",
+  dashboard: "Panel",
+  newIssue: "Comunicar una incidencia",
+  issue: "Incidencia",
+  issues: "Incidencias",
+  newProperty: "Añadir una propiedad",
+  property: "Propiedad",
+  properties: "Propiedades",
+  join: "Únete a tu casa",
+  team: "Equipo",
+  profile: "Tu perfil",
+  notFound: "Página no encontrada",
+};

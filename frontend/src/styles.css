@@ -2417,3 +2417,53 @@ html.theme-switching *:not(.theme-switch__thumb) {
     display: none;
   }
 }
+
+/* Language picker in the header (roadmap phase 5) */
+.language-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.language-switch__icon {
+  font-size: 0.95rem;
+}
+.language-switch select {
+  width: auto;
+  padding: 4px 6px;
+  font-size: 0.875rem;
+  border-radius: 8px;
+}
+
+/* Deactivate account, at the bottom of the profile page (roadmap phase 6) */
+.deactivate {
+  border: 2px solid var(--danger);
+}
+.deactivate .panel__title {
+  color: var(--danger);
+}
+.deactivate__list,
+.deactivate__blockers {
+  margin: 0;
+  padding-left: 20px;
+}
+.deactivate__list li + li,
+.deactivate__blockers li + li {
+  margin-top: 4px;
+}
+.deactivate__final {
+  color: var(--danger-text);
+  background: var(--danger-bg);
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin: 0;
+}
+/* Filled: the one irreversible button. Text in the page's danger background keeps the
+   contrast in both themes. */
+.button--danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--danger-bg);
+}
+.button--danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}

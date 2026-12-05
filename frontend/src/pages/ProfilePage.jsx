@@ -2,8 +2,11 @@ import { useRef, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import Avatar from "../components/Avatar.jsx";
+import DeactivateAccount from "../components/DeactivateAccount.jsx";
 import { ErrorMessage, Field } from "../components/Status.jsx";
 import TradeSelect from "../components/TradeSelect.jsx";
+import { ROLE_LABELS } from "../labels.js";
+import { rich, t } from "../i18n/index.js";
 
 // Your profile (roadmap phase 5): photo, the details everyone has, the ones for your
 // role, and how you sign in. Who sees what is decided by the API; the hints here say it.
@@ -25,7 +28,7 @@ function useSave() {
   return [state, run];
 }
 
-function Saved({ show, children = "Saved." }) {
+function Saved({ show, children = t("profile.saved") }) {
   return show ? (
     <p className="small profile__saved" role="status">
       {children}
@@ -49,13 +52,13 @@ function PhotoPanel({ user }) {
       <Avatar name={user.name} photoUrl={user.photoUrl} size="large" />
       <div className="stack">
         <h2 id="photo-title" className="panel__title">
-          Profile photo
+          {t("profile.photoTitle")}
         </h2>
-        <p className="muted small">Shown next to your name in the app. A square crop of your photo is used.</p>
+        <p className="muted small">{t("profile.photoHint")}</p>
         <div className="profile__photo-actions">
           <input ref={input} id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="visually-hidden" onChange={onChoose} />
           <button type="button" className="button--small" disabled={state.busy} onClick={() => input.current?.click()}>
-            {state.busy ? "Uploading…" : user.photoUrl ? "Change photo" : "Add a photo"}
+            {state.busy ? t("profile.uploading") : user.photoUrl ? t("profile.changePhoto") : t("profile.addPhoto")}
           </button>
           {user.photoUrl && (
             <button
@@ -64,11 +67,11 @@ function PhotoPanel({ user }) {
               disabled={state.busy}
               onClick={() => run(async () => replaceUser((await api.removeProfilePhoto()).user))}
             >
-              Remove photo
+              {t("profile.removePhoto")}
             </button>
           )}
         </div>
-        <ErrorMessage error={state.error} title="Couldn't save your photo" />
+        <ErrorMessage error={state.error} title={t("profile.photoFailed")} />
       </div>
     </section>
   );
@@ -100,19 +103,19 @@ function DetailsForm({ user }) {
   }
 
   return (
-    <form className="stack" onSubmit={onSubmit} aria-label="Your details">
+    <form className="stack" onSubmit={onSubmit} aria-label={t("profile.details")}>
       <section className="panel stack">
-        <h2 className="panel__title">About you</h2>
-        <Field label="Full name" id="profile-name" error={errors.name}>
+        <h2 className="panel__title">{t("profile.aboutYou")}</h2>
+        <Field label={t("profile.name")} id="profile-name" error={errors.name}>
           <input id="profile-name" required maxLength={200} autoComplete="name" value={form.name} onChange={set("name")} />
         </Field>
         <Field
-          label="Phone (optional)"
+          label={t("profile.phone")}
           id="profile-phone"
           hint={
             user.role === "landlord"
-              ? "Shown to your tenants and workers while you share an open repair."
-              : "Shown only to your landlord while you share an open repair."
+              ? t("profile.phoneHintLandlord")
+              : t("profile.phoneHint")
           }
           error={errors.phone}
         >
@@ -122,25 +125,25 @@ function DetailsForm({ user }) {
 
       {user.role === "worker" && (
         <section className="panel stack">
-          <h2 className="panel__title">Your work</h2>
-          <p className="muted small">Landlords find you by trade and area in their directory, and see your bio and availability there.</p>
-          <Field label="Trade" id="profile-trade" error={errors.trade}>
+          <h2 className="panel__title">{t("profile.yourWork")}</h2>
+          <p className="muted small">{t("profile.yourWorkHint")}</p>
+          <Field label={t("profile.trade")} id="profile-trade" error={errors.trade}>
             <TradeSelect id="profile-trade" value={form.trade} onChange={(trade) => setForm({ ...form, trade })} required />
           </Field>
-          <Field label="Where you work (optional)" id="profile-area" hint="e.g. Barcelona, L'Hospitalet" error={errors.area}>
+          <Field label={t("profile.area")} id="profile-area" hint={t("profile.areaHint")} error={errors.area}>
             <input id="profile-area" maxLength={200} value={form.area} onChange={set("area")} />
           </Field>
-          <Field label="About your work (optional)" id="profile-bio" hint="Experience, specialities, languages you speak." error={errors.bio}>
+          <Field label={t("profile.bio")} id="profile-bio" hint={t("profile.bioHint")} error={errors.bio}>
             <textarea id="profile-bio" rows={3} maxLength={1000} value={form.bio} onChange={set("bio")} />
           </Field>
           <fieldset>
-            <legend>Availability</legend>
+            <legend>{t("profile.availability")}</legend>
             <label className="radio">
-              <input type="radio" name="available" checked={form.available} onChange={() => setForm({ ...form, available: true })} /> Taking new jobs
+              <input type="radio" name="available" checked={form.available} onChange={() => setForm({ ...form, available: true })} /> {t("profile.available")}
             </label>
             <label className="radio">
-              <input type="radio" name="available" checked={!form.available} onChange={() => setForm({ ...form, available: false })} /> Fully booked
-              <span className="muted small"> (you're listed after workers who are free)</span>
+              <input type="radio" name="available" checked={!form.available} onChange={() => setForm({ ...form, available: false })} /> {t("profile.busy")}
+              <span className="muted small"> {t("profile.busyHint")}</span>
             </label>
           </fieldset>
         </section>
@@ -148,8 +151,8 @@ function DetailsForm({ user }) {
 
       {user.role === "landlord" && (
         <section className="panel stack">
-          <h2 className="panel__title">Your business</h2>
-          <Field label="Company name (optional)" id="profile-company" hint="Shown to your tenants and workers next to your name." error={errors.company}>
+          <h2 className="panel__title">{t("profile.business")}</h2>
+          <Field label={t("profile.company")} id="profile-company" hint={t("profile.companyHint")} error={errors.company}>
             <input id="profile-company" maxLength={200} autoComplete="organization" value={form.company} onChange={set("company")} />
           </Field>
         </section>
@@ -157,22 +160,22 @@ function DetailsForm({ user }) {
 
       {user.role === "tenant" && (
         <section className="panel stack">
-          <h2 className="panel__title">Access to your home</h2>
-          <p className="muted small">Only your landlord and the worker on an open repair see this.</p>
-          <Field label="Notes for workers (optional)" id="profile-access" hint={`e.g. "Ring bell 2, there's a friendly dog."`} error={errors.accessNotes}>
+          <h2 className="panel__title">{t("profile.access")}</h2>
+          <p className="muted small">{t("profile.accessHint")}</p>
+          <Field label={t("profile.accessNotes")} id="profile-access" hint={t("profile.accessNotesHint")} error={errors.accessNotes}>
             <textarea id="profile-access" rows={3} maxLength={1000} value={form.accessNotes} onChange={set("accessNotes")} />
           </Field>
-          <Field label="Best times to visit (optional)" id="profile-times" hint="e.g. Weekdays after 17:00" error={errors.visitTimes}>
+          <Field label={t("profile.visitTimes")} id="profile-times" hint={t("profile.visitTimesHint")} error={errors.visitTimes}>
             <input id="profile-times" maxLength={200} value={form.visitTimes} onChange={set("visitTimes")} />
           </Field>
         </section>
       )}
 
-      <ErrorMessage error={state.error} title="Couldn't save your details" />
-      <Saved show={state.saved}>Your details are saved.</Saved>
+      <ErrorMessage error={state.error} title={t("profile.detailsFailed")} />
+      <Saved show={state.saved}>{t("profile.detailsSaved")}</Saved>
       <div className="form__actions">
         <button type="submit" disabled={state.busy}>
-          {state.busy ? "Saving…" : "Save details"}
+          {state.busy ? t("profile.saving") : t("profile.saveDetails")}
         </button>
       </div>
     </form>
@@ -192,15 +195,13 @@ function EmailForm({ user }) {
   }
 
   return (
-    <form className="stack" onSubmit={onSubmit} aria-label="Change email">
-      <h3 className="profile__subtitle">Email</h3>
-      <p className="small">
-        You sign in with <strong>{user.email}</strong>.
-      </p>
-      <Field label="New email" id="profile-email" error={errors.email}>
+    <form className="stack" onSubmit={onSubmit} aria-label={t("profile.changeEmail")}>
+      <h3 className="profile__subtitle">{t("profile.email")}</h3>
+      <p className="small">{rich("profile.signInWith", { b: (s) => <strong>{s}</strong> }, { email: user.email })}</p>
+      <Field label={t("profile.newEmail")} id="profile-email" error={errors.email}>
         <input id="profile-email" type="email" required maxLength={320} autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
       </Field>
-      <Field label="Your current password" id="profile-email-password" error={errors.currentPassword}>
+      <Field label={t("profile.yourCurrentPassword")} id="profile-email-password" error={errors.currentPassword}>
         <input
           id="profile-email-password"
           type="password"
@@ -210,11 +211,11 @@ function EmailForm({ user }) {
           onChange={(e) => setForm({ ...form, currentPassword: e.target.value })}
         />
       </Field>
-      <ErrorMessage error={state.error && !Object.keys(errors).length ? state.error : null} title="Couldn't change your email" />
-      <Saved show={state.saved}>Your email is changed. Use it next time you sign in.</Saved>
+      <ErrorMessage error={state.error && !Object.keys(errors).length ? state.error : null} title={t("profile.emailFailed")} />
+      <Saved show={state.saved}>{t("profile.emailSaved")}</Saved>
       <div className="form__actions">
         <button type="submit" disabled={state.busy}>
-          {state.busy ? "Saving…" : "Change email"}
+          {state.busy ? t("profile.saving") : t("profile.changeEmail")}
         </button>
       </div>
     </form>
@@ -236,22 +237,22 @@ function PasswordForm() {
   }
 
   return (
-    <form className="stack" onSubmit={onSubmit} aria-label="Change password">
-      <h3 className="profile__subtitle">Password</h3>
-      <Field label="Current password" id="profile-current" error={errors.currentPassword}>
+    <form className="stack" onSubmit={onSubmit} aria-label={t("profile.changePassword")}>
+      <h3 className="profile__subtitle">{t("profile.password")}</h3>
+      <Field label={t("profile.currentPassword")} id="profile-current" error={errors.currentPassword}>
         <input id="profile-current" type="password" required autoComplete="current-password" value={form.currentPassword} onChange={set("currentPassword")} />
       </Field>
-      <Field label="New password" id="profile-new" hint="At least 8 characters." error={errors.newPassword}>
+      <Field label={t("profile.newPassword")} id="profile-new" hint={t("profile.newPasswordHint")} error={errors.newPassword}>
         <input id="profile-new" type="password" required minLength={8} maxLength={200} autoComplete="new-password" value={form.newPassword} onChange={set("newPassword")} />
       </Field>
-      <Field label="New password again" id="profile-repeat" error={mismatch ? "doesn't match the new password" : undefined}>
+      <Field label={t("profile.repeatPassword")} id="profile-repeat" error={mismatch ? t("profile.mismatch") : undefined}>
         <input id="profile-repeat" type="password" required autoComplete="new-password" value={form.repeat} onChange={set("repeat")} />
       </Field>
-      <ErrorMessage error={state.error && !Object.keys(errors).length ? state.error : null} title="Couldn't change your password" />
-      <Saved show={state.saved}>Your password is changed.</Saved>
+      <ErrorMessage error={state.error && !Object.keys(errors).length ? state.error : null} title={t("profile.passwordFailed")} />
+      <Saved show={state.saved}>{t("profile.passwordSaved")}</Saved>
       <div className="form__actions">
         <button type="submit" disabled={state.busy || mismatch}>
-          {state.busy ? "Saving…" : "Change password"}
+          {state.busy ? t("profile.saving") : t("profile.changePassword")}
         </button>
       </div>
     </form>
@@ -263,9 +264,9 @@ export default function ProfilePage() {
   return (
     <div className="profile">
       <div className="page-header">
-        <h1>Your profile</h1>
+        <h1>{t("profile.title")}</h1>
         <p className="muted">
-          Signed in as <span className="badge">{user.role}</span>. Everything except your name is optional.
+          {rich("profile.lead", { b: (s) => <span className="badge">{s}</span> }, { role: (ROLE_LABELS[user.role] ?? user.role).toLowerCase() })}
         </p>
       </div>
       <PhotoPanel user={user} />
@@ -273,13 +274,14 @@ export default function ProfilePage() {
       <DetailsForm key={user.id} user={user} />
       <section className="panel stack" aria-labelledby="signin-title">
         <h2 id="signin-title" className="panel__title">
-          Sign-in
+          {t("profile.signIn")}
         </h2>
         <div className="profile__signin">
           <EmailForm user={user} />
           <PasswordForm />
         </div>
       </section>
+      <DeactivateAccount />
     </div>
   );
 }

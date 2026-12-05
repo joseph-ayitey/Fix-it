@@ -1,5 +1,6 @@
 import { useTheme } from "../theme.js";
 import Icon from "./Icons.jsx";
+import { t } from "../i18n/index.js";
 
 /** A sliding sun/moon switch between light and dark mode. */
 export default function ThemeToggle() {
@@ -10,8 +11,8 @@ export default function ThemeToggle() {
       type="button"
       role="switch"
       aria-checked={dark}
-      aria-label="Dark mode"
-      title={dark ? "Switch to light mode" : "Switch to dark mode"}
+      aria-label={t("header.darkMode")}
+      title={t(dark ? "header.toLight" : "header.toDark")}
       className="theme-switch"
       onClick={() => setTheme(dark ? "light" : "dark")}
     >

@@ -1,6 +1,6 @@
 import Avatar from "./Avatar.jsx";
-
-const ROLE_LABEL = { landlord: "Landlord", tenant: "Tenant", worker: "Worker" };
+import { t } from "../i18n/index.js";
+import { ROLE_LABELS, tradeName } from "../labels.js";
 
 /**
  * Who's on this issue (roadmap phase 5): photo, name and role, plus the contact details
@@ -12,7 +12,7 @@ export default function IssuePeople({ people, viewerId, closed }) {
   return (
     <section className="panel" aria-labelledby="people-title">
       <h2 id="people-title" className="panel__title">
-        People on this issue
+        {t("issue.peopleTitle")}
       </h2>
       <ul className="people">
         {people.map((p) => (
@@ -20,9 +20,9 @@ export default function IssuePeople({ people, viewerId, closed }) {
             <Avatar name={p.name} photoUrl={p.photoUrl} />
             <div>
               <div>
-                <strong>{p.id === viewerId ? "You" : p.name}</strong>{" "}
+                <strong>{p.id === viewerId ? t("common.you") : p.name}</strong>{" "}
                 <span className="muted small">
-                  {[ROLE_LABEL[p.role], p.tradeLabel, p.company].filter(Boolean).join(" · ")}
+                  {[ROLE_LABELS[p.role], tradeName(p.tradeLabel), p.company].filter(Boolean).join(" · ")}
                 </span>
               </div>
               {p.id !== viewerId && p.phone && (
@@ -30,16 +30,16 @@ export default function IssuePeople({ people, viewerId, closed }) {
                   <a href={`tel:${p.phone.replace(/[^0-9+]/g, "")}`}>{p.phone}</a>
                 </div>
               )}
-              {p.id !== viewerId && p.accessNotes && <p className="small person-row__bio">Getting in: {p.accessNotes}</p>}
-              {p.id !== viewerId && p.visitTimes && <p className="small muted person-row__bio">Best times: {p.visitTimes}</p>}
+              {p.id !== viewerId && p.accessNotes && <p className="small person-row__bio">{t("issue.gettingIn", { notes: p.accessNotes })}</p>}
+              {p.id !== viewerId && p.visitTimes && <p className="small muted person-row__bio">{t("issue.bestTimes", { times: p.visitTimes })}</p>}
             </div>
           </li>
         ))}
       </ul>
       {closed ? (
-        <p className="muted small">Contact details are hidden now that this issue is closed.</p>
+        <p className="muted small">{t("issue.contactsHidden")}</p>
       ) : (
-        !anyDetails && <p className="muted small">Phone numbers and access notes appear here when people add them to their profile.</p>
+        !anyDetails && <p className="muted small">{t("issue.contactsEmpty")}</p>
       )}
     </section>
   );

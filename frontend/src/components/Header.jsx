@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
-import { navLinks } from "../labels.js";
+import { navLinks, ROLE_LABELS } from "../labels.js";
 import Avatar from "./Avatar.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
+import { t } from "../i18n/index.js";
+import { LanguageSwitcher } from "../i18n/LanguageProvider.jsx";
 
 /**
  * The signed-in person's photo and name, opening a small panel: who you're signed in as,
@@ -56,14 +58,14 @@ function AccountMenu({ user, signOut }) {
       {open && (
         <div id="account-panel" className="account__panel">
           <p className="account__who">
-            Signed in as <span className="badge">{user.role}</span>
+            {t("header.signedInAs")} <span className="badge">{ROLE_LABELS[user.role]}</span>
             <span className="muted small account__email">{user.email}</span>
           </p>
           <Link to="/profile" className="account__link" onClick={() => setOpen(false)}>
-            Profile
+            {t("header.profile")}
           </Link>
           <button type="button" className="account__link account__signout" onClick={signOut}>
-            Sign out
+            {t("header.signOut")}
           </button>
         </div>
       )}
@@ -81,18 +83,18 @@ export default function Header() {
         </NavLink>
         <div className="site-header__end">
           {!user && (
-            <nav className="nav" aria-label="Account">
-              <NavLink to="/login">Sign in</NavLink>
+            <nav className="nav" aria-label={t("header.accountNav")}>
+              <NavLink to="/login">{t("header.signIn")}</NavLink>
               <NavLink to="/signup" className="button button--small">
-                Create account
+                {t("header.createAccount")}
               </NavLink>
             </nav>
           )}
           {user && (
             <>
-              <nav className="nav" aria-label="Main">
+              <nav className="nav" aria-label={t("header.mainNav")}>
                 <NavLink to="/" end>
-                  Dashboard
+                  {t("header.dashboard")}
                 </NavLink>
                 {navLinks(user.role).map((link) => (
                   <NavLink key={link.to} to={link.to}>
@@ -103,6 +105,7 @@ export default function Header() {
               <AccountMenu user={user} signOut={signOut} />
             </>
           )}
+          <LanguageSwitcher />
           <ThemeToggle />
         </div>
       </div>

@@ -4,6 +4,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { pinState } from "../labels.js";
 import { useTheme } from "../theme.js";
+import { t } from "../i18n/index.js";
 
 // OpenStreetMap's standard tiles, which fit the project's use of Nominatim. Per OSM's
 // tile usage policy, attribution is required and heavy/production traffic should move to
@@ -74,7 +75,7 @@ export default function PropertyMap({ properties, onSelect, height = 360, colour
         fillOpacity: 0.9,
       });
       const counts = colourByState
-        ? `<br>${p.openIssueCount} open${p.urgentIssueCount ? ` · <strong>${p.urgentIssueCount} urgent</strong>` : ""}`
+        ? `<br>${escapeHtml(t("map.openCount", { count: p.openIssueCount }))}${p.urgentIssueCount ? ` · <strong>${escapeHtml(t("map.urgentCount", { count: p.urgentIssueCount }))}</strong>` : ""}`
         : `<br>${escapeHtml(p.landlord?.name)}`;
       marker.bindTooltip(`<strong>${escapeHtml(p.label ?? p.streetAddress ?? p.addressInput)}</strong>${counts}`);
       if (onSelectRef.current) marker.on("click", () => onSelectRef.current(p.id));
@@ -108,5 +109,5 @@ export default function PropertyMap({ properties, onSelect, height = 360, colour
     for (const p of properties) markersRef.current.get(p.id)?.setStyle({ fillColor: pinColour(pinState(p)) });
   }, [theme, properties, colourByState]);
 
-  return <div ref={containerRef} className="map" style={{ height }} role="region" aria-label="Map of properties" />;
+  return <div ref={containerRef} className="map" style={{ height }} role="region" aria-label={t("map.mapLabel")} />;
 }

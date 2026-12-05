@@ -1,0 +1,26 @@
+export default {
+  reported: "a signalé le problème{withPhotos}",
+  commented: "a commenté{withPhotos}",
+  addedPhotos: { one: "a ajouté {count} photo", other: "a ajouté {count} photos" },
+  theWorker: "l'artisan",
+  assigned: "a attribué ce signalement à {worker}",
+  unassigned: "a retiré {worker} de ce signalement",
+  approved: "a validé les travaux",
+  confirmed: "a confirmé que c'est réparé",
+  offerSent: "a proposé la mission à {worker}",
+  offerAccepted: "a accepté la mission",
+  offerDeclined: "a refusé la mission",
+  offerWithdrawn: "a retiré la proposition faite à {worker}",
+  statusChanged: "a changé le statut : {from} → {to}",
+  label: "Historique du signalement",
+  privateHint: "Seuls le propriétaire et l'artisan peuvent voir ceci",
+  private: "🔒 Privé",
+  role_landlord: "propriétaire",
+  role_tenant: "locataire",
+  role_worker: "artisan",
+
+  // Deactivating an account (roadmap phase 6).
+  deactivated_tenant: "a désactivé son compte. Le signalement reste chez le propriétaire.",
+  deactivated_worker: "a désactivé son compte : l'intervention retourne au propriétaire pour être confiée à quelqu'un d'autre.",
+  deactivated_landlord: "a désactivé son compte.",
+};

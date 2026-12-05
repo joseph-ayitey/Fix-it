@@ -16,7 +16,7 @@ test("register returns a token and a user without the password hash", async () =
   });
   assert.equal(res.status, 201);
   assert.ok(res.body.token);
-  assert.deepEqual(Object.keys(res.body.user).sort(), ["company", "createdAt", "email", "id", "name", "phone", "photoUrl", "role"]);
+  assert.deepEqual(Object.keys(res.body.user).sort(), ["company", "createdAt", "email", "id", "language", "name", "phone", "photoUrl", "role"]);
   assert.equal(res.body.user.email, "maria@example.com", "email is lowercased");
 });
 

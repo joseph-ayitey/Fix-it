@@ -1,0 +1,26 @@
+export default {
+  reported: "comunicó la incidencia{withPhotos}",
+  commented: "comentó{withPhotos}",
+  addedPhotos: { one: "añadió {count} foto", other: "añadió {count} fotos" },
+  theWorker: "un profesional",
+  assigned: "asignó a {worker} a esta incidencia",
+  unassigned: "retiró a {worker} de esta incidencia",
+  approved: "aprobó el trabajo",
+  confirmed: "confirmó que está arreglado",
+  offerSent: "ofreció el trabajo a {worker}",
+  offerAccepted: "aceptó el trabajo",
+  offerDeclined: "rechazó el trabajo",
+  offerWithdrawn: "retiró la oferta a {worker}",
+  statusChanged: "cambió el estado: {from} → {to}",
+  label: "Historial de la incidencia",
+  privateHint: "Solo el propietario y el profesional pueden ver esto",
+  private: "🔒 Privado",
+  role_landlord: "propietario/a",
+  role_tenant: "inquilino/a",
+  role_worker: "profesional",
+
+  // Deactivating an account (roadmap phase 6).
+  deactivated_tenant: "ha desactivado su cuenta. La incidencia sigue con el propietario/a.",
+  deactivated_worker: "ha desactivado su cuenta, así que el trabajo vuelve al propietario/a para encargárselo a otra persona.",
+  deactivated_landlord: "ha desactivado su cuenta.",
+};

@@ -105,3 +105,49 @@ test("only tenants, only for their own homes, with the usual validation", async 
   const signedOut = await ctx.api("POST", "/assistant/report-check", { body: { propertyId: property.id, category: "plumbing", ...body } });
   assert.equal(signedOut.status, 401);
 });
+
+test("danger signs are recognised in Spanish and French, with or without accents", async () => {
+  const cases = [
+    [{ title: "Huele a gas en la cocina", description: "Hay un olor fuerte a gas cerca de los fogones." }, ["gas"]],
+    [{ title: "Odeur de gaz dans la cuisine", description: "Ça sent le gaz près de la cuisinière depuis ce matin." }, ["gas"]],
+    [{ title: "Sin calefaccion", description: "La caldera no funciona y no hay agua caliente desde ayer." }, ["heat"]],
+    [{ title: "Fuite d'eau au plafond", description: "L'eau coule du plafond de la salle de bains." }, ["water"]],
+    [{ title: "Cables pelados en el pasillo", description: "Hay cables pelados que salen de la pared del pasillo." }, ["electric"]],
+    [{ title: "La serrure est cassée", description: "La porte d'entrée ne ferme plus depuis hier soir." }, ["lock"]],
+  ];
+  for (const [body, signs] of cases) {
+    const res = await check({ ...body, category: "other" });
+    assert.equal(res.status, 200, body.title);
+    const urgency = res.body.suggestions.find((s) => s.kind === "urgency");
+    assert.ok(urgency, body.title);
+    assert.deepEqual(urgency.signs, signs, body.title);
+    assert.deepEqual(res.body.steps[0].signs, signs, body.title);
+  }
+});
+
+test("safety advice names its danger signs, so the app can show it in the tenant's language", async () => {
+  const res = await check({ title: "Olor a gas y chispas", description: "Huele a gas y salen chispas del enchufe de la cocina.", category: "other", urgency: "urgent" });
+  const safety = res.body.suggestions.find((s) => s.kind === "safety");
+  assert.deepEqual(safety.signs, ["gas", "fire"]);
+  assert.match(safety.message, /112/);
+});
+
+test("an everyday problem in Spanish or French gets no suggestions", async () => {
+  for (const body of [
+    { title: "La bisagra del armario", description: "La puerta del armario cuelga un poco porque la bisagra está suelta." },
+    { title: "Poignée de placard", description: "La poignée du placard de la cuisine est un peu desserrée." },
+  ]) {
+    const res = await check({ ...body, category: "other" });
+    assert.deepEqual(res.body.suggestions, [], body.title);
+  }
+});
+
+test("a repeat report in Spanish is spotted, with the counts for 'how was this checked?'", async () => {
+  const first = await report({ title: "Grifo de la cocina gotea", description: "El grifo del fregadero de la cocina gotea aunque esté cerrado." });
+  const res = await check({ title: "El grifo de la cocina sigue goteando", description: "El grifo del fregadero sigue goteando cuando está cerrado.", urgency: "normal" });
+  const duplicate = res.body.suggestions.find((s) => s.kind === "duplicate");
+  assert.equal(duplicate?.issue.id, first.body.id, JSON.stringify(res.body));
+  const step = res.body.steps.find((s) => s.action === "find_my_open_issues");
+  assert.ok(step.openIssues >= 1);
+  assert.ok(step.similar >= 1);
+});

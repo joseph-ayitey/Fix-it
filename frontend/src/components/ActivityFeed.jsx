@@ -4,6 +4,8 @@ import { api } from "../api.js";
 import { ago, describeActivity, formatDate } from "../labels.js";
 import { UrgencyBadge } from "./Badges.jsx";
 import { EmptyState, ErrorMessage, Skeleton } from "./Status.jsx";
+import { t } from "../i18n/index.js";
+import { errorText } from "../i18n/messages.js";
 
 const ICONS = {
   reported: "＋",
@@ -16,6 +18,7 @@ const ICONS = {
   offer_accepted: "✓",
   offer_declined: "✕",
   offer_withdrawn: "↩",
+  account_deactivated: "👋",
 };
 
 const isHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
@@ -84,7 +87,7 @@ export default function ActivityFeed({ viewerId, intervalMs = 10_000, limit = 15
         setFeed((prev) => ({ items: merged.items, olderCursor: merged.reset ? polled.page.nextCursor : prev.olderCursor, error: null }));
         if (merged.newIds.length) {
           setArrived((prev) => new Set([...prev, ...merged.newIds]));
-          setAnnouncement(`${merged.newIds.length} new event${merged.newIds.length === 1 ? "" : "s"}`);
+          setAnnouncement(t("activity.newEvents", { count: merged.newIds.length }));
         }
       }
       loaded.current = true;
@@ -140,11 +143,11 @@ export default function ActivityFeed({ viewerId, intervalMs = 10_000, limit = 15
     <section className="panel feed" aria-labelledby="feed-title">
       <div className="feed__head">
         <h2 id="feed-title" className="panel__title">
-          Activity
+          {t("activity.title")}
         </h2>
-        <span className={`live-dot${live ? " live-dot--on" : ""}`}>{live ? "Live" : "Paused"}</span>
+        <span className={`live-dot${live ? " live-dot--on" : ""}`}>{t(live ? "activity.live" : "activity.paused")}</span>
         <button type="button" className="button--ghost button--small" onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
-          {paused ? "Resume" : "Pause"}
+          {t(paused ? "activity.resume" : "activity.pause")}
         </button>
       </div>
       <p className="visually-hidden" aria-live="polite">
@@ -154,20 +157,20 @@ export default function ActivityFeed({ viewerId, intervalMs = 10_000, limit = 15
       {feed.error && !feed.items ? (
         <ErrorMessage
           error={feed.error}
-          title="Couldn't load activity"
+          title={t("activity.couldntLoad")}
           onRetry={() => {
             setFeed((f) => ({ ...f, error: null }));
             setAttempt((n) => n + 1);
           }}
         />
       ) : !feed.items ? (
-        <Skeleton variant="list" count={4} label="Loading activity…" />
+        <Skeleton variant="list" count={4} label={t("activity.loading")} />
       ) : feed.items.length === 0 ? (
-        <EmptyState title="Nothing has happened yet.">New reports, comments and status changes on your issues appear here as they happen.</EmptyState>
+        <EmptyState title={t("activity.emptyTitle")}>{t("activity.emptyText")}</EmptyState>
       ) : (
         <>
-          {refreshError && <p className="small text-warning">Couldn't refresh ({refreshError.message}). Trying again shortly.</p>}
-          <ol className="feed__list" aria-label="Recent activity">
+          {refreshError && <p className="small text-warning">{t("activity.refreshFailed", { reason: errorText(refreshError) })}</p>}
+          <ol className="feed__list" aria-label={t("activity.recent")}>
             {feed.items.map((e) => (
               <li key={e.id} className={`feed__item feed__item--${e.type}${arrived.has(e.id) ? " feed__item--new" : ""}`}>
                 <Link to={`/issues/${e.issue.id}`} className="feed__link">
@@ -176,10 +179,10 @@ export default function ActivityFeed({ viewerId, intervalMs = 10_000, limit = 15
                   </span>
                   <span className="feed__body">
                     <span>
-                      <strong>{e.actor.id === viewerId ? "You" : e.actor.name}</strong> {describeActivity(e)}
+                      <strong>{e.actor.id === viewerId ? t("common.you") : e.actor.name}</strong> {describeActivity(e)}
                       {e.visibility === "internal" && (
-                        <span className="badge badge--private" title="Only the landlord and the worker can see this">
-                          🔒 Private
+                        <span className="badge badge--private" title={t("activity.privateHint")}>
+                          🔒 {t("activity.private")}
                         </span>
                       )}
                     </span>
@@ -196,10 +199,10 @@ export default function ActivityFeed({ viewerId, intervalMs = 10_000, limit = 15
               </li>
             ))}
           </ol>
-          <ErrorMessage error={older.error} title="Couldn't load older activity" onRetry={loadOlder} />
+          <ErrorMessage error={older.error} title={t("activity.couldntLoadOlder")} onRetry={loadOlder} />
           {feed.olderCursor && (
             <button type="button" className="button--ghost button--small feed__more" onClick={loadOlder} disabled={older.loading}>
-              {older.loading ? "Loading…" : "Show older"}
+              {older.loading ? t("common.loading") : t("activity.showOlder")}
             </button>
           )}
         </>

@@ -3,8 +3,11 @@ import { Route, Routes } from "react-router-dom";
 import { RequireAuth, useAuth } from "./auth.jsx";
 import { usePageMeta } from "./usePageMeta.js";
 import Header from "./components/Header.jsx";
+import DeactivatedNotice from "./components/DeactivatedNotice.jsx";
 import HealthBanner from "./components/HealthBanner.jsx";
 import { Loading, Skeleton } from "./components/Status.jsx";
+import { LanguageProvider } from "./i18n/LanguageProvider.jsx";
+import { t } from "./i18n/index.js";
 // Loaded straight away: where new visitors arrive (landing, sign in, sign up).
 import { LoginPage, SignupPage } from "./pages/AuthPages.jsx";
 import LandingPage from "./pages/LandingPage.jsx";
@@ -34,7 +37,16 @@ function Home() {
   return user ? <DashboardPage /> : <LandingPage />;
 }
 
+/** The app in the chosen language (roadmap phase 5): see i18n/LanguageProvider.jsx. */
 export default function App() {
+  return (
+    <LanguageProvider>
+      <Shell />
+    </LanguageProvider>
+  );
+}
+
+function Shell() {
   const { user } = useAuth();
   usePageMeta(Boolean(user));
   return (
@@ -42,8 +54,9 @@ export default function App() {
       <Header />
       <HealthBanner />
       <main className="container">
+        {!user && <DeactivatedNotice />}
         {/* While a page's code downloads (usually a fraction of a second), show placeholders. */}
-        <Suspense fallback={<Skeleton variant="list" label="Loading page…" />}>
+        <Suspense fallback={<Skeleton variant="list" label={t("common.loadingPage")} />}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />

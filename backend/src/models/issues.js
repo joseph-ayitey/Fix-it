@@ -10,7 +10,8 @@
 //   Also: the tenant can withdraw an open issue; the worker or landlord can go straight from
 //   open to resolved (quick fix); a landlord who marks it resolved themselves has approved it
 //   by doing so; and a landlord may close it alone once the tenant hasn't replied for
-//   RESOLVED_AUTO_CLOSE_DAYS, so silence can't keep an issue open forever.
+//   RESOLVED_AUTO_CLOSE_DAYS, so silence can't keep an issue open forever, or straight
+//   away once the tenant has deactivated their account (roadmap phase 6).
 //
 //   "worker" = the worker currently assigned. Workers get assigned only by accepting the
 //   landlord's job offer (models/offers.js).
@@ -41,6 +42,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const isReporter = (issue, viewer) => viewer.role === "tenant" && issue.reported_by === viewer.id;
 const isAssignedWorker = (issue, viewer) => viewer.role === "worker" && issue.assigned_worker_id === viewer.id;
 const tenantSilentLongEnough = (issue) => Date.now() - new Date(issue.resolved_at).getTime() >= RESOLVED_AUTO_CLOSE_DAYS * DAY_MS;
+/** The tenant who reported it has deactivated their account: nobody is left to confirm. */
+const reporterGone = (issue) => Boolean(issue.reporter_deactivated_at);
 
 /**
  * Status changes `viewer` may make on `issue` (a database row) right now. The API sends
@@ -54,7 +57,7 @@ export function allowedTransitions(issue, viewer) {
   }
   if (viewer.role === "landlord" && issue.status === "resolved") {
     t.push({ to: "in_progress", noteRequired: true }); // send back: the work isn't acceptable
-    if (!issue.tenant_confirmed_at && tenantSilentLongEnough(issue)) t.push({ to: "closed", noteRequired: false });
+    if (!issue.tenant_confirmed_at && (tenantSilentLongEnough(issue) || reporterGone(issue))) t.push({ to: "closed", noteRequired: false });
   }
   if (isReporter(issue, viewer)) {
     if (issue.status === "resolved") t.push({ to: "open", noteRequired: true }); // still broken
@@ -75,7 +78,7 @@ const SELECT = `
   SELECT i.*,
          p.label AS property_label, p.address_input AS property_address, p.city AS property_city, p.landlord_id,
          p.latitude AS property_latitude, p.longitude AS property_longitude,
-         r.name  AS reporter_name,
+         r.name  AS reporter_name, r.deactivated_at AS reporter_deactivated_at,
          w.name  AS assignee_name, w.trade AS assignee_trade,
          (SELECT count(*) FROM issue_photos ph WHERE ph.issue_id = i.id)::int AS photo_count
   FROM issues i
@@ -461,7 +464,7 @@ export async function confirmFix(viewer, id, { note } = {}) {
     const updated = await one(`UPDATE issues SET ${column} = now(), updated_at = now() WHERE id = $1 RETURNING *`, [id], client);
     await query(`INSERT INTO issue_events (issue_id, actor_id, type, body) VALUES ($1, $2, 'confirmed', $3)`, [id, viewer.id, note ?? null], client);
 
-    if (updated.tenant_confirmed_at && updated.landlord_confirmed_at) {
+    if ((updated.tenant_confirmed_at || reporterGone(row)) && updated.landlord_confirmed_at) {
       await query(`UPDATE issues SET status = 'closed', closed_at = now() WHERE id = $1`, [id], client);
       await query(
         `INSERT INTO issue_events (issue_id, actor_id, type, from_status, to_status) VALUES ($1, $2, 'status_change', 'resolved', 'closed')`,

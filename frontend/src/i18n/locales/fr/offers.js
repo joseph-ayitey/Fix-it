@@ -1,0 +1,16 @@
+export default {
+  from: "De {name}",
+  locationOnAccept: "adresse communiquée à l'acceptation",
+  offered: "proposée {ago}",
+  messageFromLandlord: "Message du propriétaire :",
+  couldntAnswer: "Impossible de répondre",
+  reasonLabel: "Raison (facultatif, utile au propriétaire)",
+  reasonPlaceholder: "ex. Complet cette semaine",
+  declineOffer: "Refuser la proposition",
+  cancel: "Annuler",
+  accepting: "Acceptation…",
+  accept: "Accepter la mission",
+  decline: "Refuser",
+  empty: "Aucune proposition de mission en attente. Les propriétaires vous trouvent par votre métier.",
+  listLabel: "Propositions de mission",
+};

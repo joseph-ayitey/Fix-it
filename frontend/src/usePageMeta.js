@@ -1,27 +1,29 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import { t } from "./i18n/index.js";
 
 const SITE = "FixIt";
 
 // Public pages: the only ones search engines should list. Everything else is private
 // (your dashboard, issues, properties), so it's marked noindex. robots.txt says the same
-// for crawlers that don't run JavaScript.
+// for crawlers that don't run JavaScript. Titles are in the current language (i18n/locales/<language>/meta.js).
 const PUBLIC_TITLES = {
-  "/": `${SITE}: home repairs, sorted, for landlords, tenants and workers`,
-  "/login": `Sign in · ${SITE}`,
-  "/signup": `Create your account · ${SITE}`,
+  "/": () => t("meta.home"),
+  "/login": () => `${t("meta.login")} · ${SITE}`,
+  "/signup": () => `${t("meta.signup")} · ${SITE}`,
 };
 
 const PRIVATE_TITLES = [
-  [/^\/$/, "Dashboard"],
-  [/^\/issues\/new$/, "Report an issue"],
-  [/^\/issues\/\d+$/, "Issue"],
-  [/^\/issues$/, "Issues"],
-  [/^\/properties\/new$/, "Add a property"],
-  [/^\/properties\/\d+$/, "Property"],
-  [/^\/properties$/, "Properties"],
-  [/^\/join$/, "Join your home"],
-  [/^\/team$/, "Team"],
+  [/^\/$/, "dashboard"],
+  [/^\/issues\/new$/, "newIssue"],
+  [/^\/issues\/\d+$/, "issue"],
+  [/^\/issues$/, "issues"],
+  [/^\/properties\/new$/, "newProperty"],
+  [/^\/properties\/\d+$/, "property"],
+  [/^\/properties$/, "properties"],
+  [/^\/join$/, "join"],
+  [/^\/team$/, "team"],
+  [/^\/profile$/, "profile"],
 ];
 
 function setRobots(content) {
@@ -45,12 +47,12 @@ export function usePageMeta(signedIn) {
   useEffect(() => {
     const isPublic = pathname in PUBLIC_TITLES && !(pathname === "/" && signedIn);
     if (isPublic) {
-      document.title = PUBLIC_TITLES[pathname];
+      document.title = PUBLIC_TITLES[pathname]();
       setRobots("index, follow");
       return;
     }
     const match = PRIVATE_TITLES.find(([pattern]) => pattern.test(pathname));
-    document.title = match ? `${match[1]} · ${SITE}` : `Page not found · ${SITE}`;
+    document.title = `${t(`meta.${match ? match[1] : "notFound"}`)} · ${SITE}`;
     setRobots("noindex, nofollow");
   }, [pathname, signedIn]);
 }

@@ -6,12 +6,13 @@ import { useApi, usePagedApi } from "../useApi.js";
 import IssueList from "../components/IssueList.jsx";
 import { EmptyState, ErrorMessage, LoadMore, Skeleton } from "../components/Status.jsx";
 import { CATEGORY_LABELS, propertyName, SORT_LABELS, URGENCY_LABELS } from "../labels.js";
+import { t } from "../i18n/index.js";
 
 const TABS = [
-  ["active", "Active"],
-  ["resolved", "Awaiting confirmation"],
-  ["closed", "Closed"],
-  ["", "All"],
+  ["active", "tabActive"],
+  ["resolved", "tabResolved"],
+  ["closed", "tabClosed"],
+  ["", "tabAll"],
 ];
 
 const PAGE_SIZE = 20;
@@ -28,8 +29,8 @@ function SearchBox({ value, onSearch }) {
   useEffect(() => setText(value), [value]);
   useEffect(() => {
     if (text.trim() === value) return;
-    const t = setTimeout(() => onSearch(text.trim()), 350);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => onSearch(text.trim()), 350);
+    return () => clearTimeout(timer);
   }, [text, value, onSearch]);
 
   return (
@@ -42,12 +43,12 @@ function SearchBox({ value, onSearch }) {
       }}
     >
       <label htmlFor="issue-search" className="visually-hidden">
-        Search issues
+        {t("issues.searchLabel")}
       </label>
       <input
         id="issue-search"
         type="search"
-        placeholder="Search titles and descriptions…"
+        placeholder={t("issues.searchPlaceholder")}
         maxLength={200}
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -122,95 +123,91 @@ export default function IssuesPage() {
   return (
     <>
       <div className="page-header page-header--row">
-        <h1>{{ landlord: "Issue inbox", tenant: "Your issues", worker: "Your jobs" }[role]}</h1>
+        <h1>{t(`issues.title_${role}`)}</h1>
         {role === "tenant" && (
           <Link to="/issues/new" className="button">
-            Report an issue
+            {t("issues.report")}
           </Link>
         )}
       </div>
 
       <div className="toolbar">
-        <div className="tabs" role="tablist" aria-label="Filter by status">
-          {TABS.map(([value, label]) => (
+        <div className="tabs" role="tablist" aria-label={t("issues.filterByStatus")}>
+          {TABS.map(([value, key]) => (
             <button
-              key={label}
+              key={key}
               type="button"
               role="tab"
               aria-selected={status === value}
               className={`tab${status === value ? " tab--active" : ""}`}
               onClick={() => update({ status: value })}
             >
-              {label}
+              {t(`issues.${key}`)}
             </button>
           ))}
         </div>
         <SearchBox value={q} onSearch={onSearch} />
       </div>
 
-      <div className="toolbar toolbar--filters" aria-label="More filters" role="group">
-        <Select id="filter-urgency" label="Urgency" value={urgency} onChange={(v) => update({ urgency: v })} options={URGENCY_LABELS} any="Any" />
-        <Select id="filter-category" label="Category" value={category} onChange={(v) => update({ category: v })} options={CATEGORY_LABELS} any="All" />
+      <div className="toolbar toolbar--filters" aria-label={t("issues.moreFilters")} role="group">
+        <Select id="filter-urgency" label={t("issues.urgency")} value={urgency} onChange={(v) => update({ urgency: v })} options={URGENCY_LABELS} any={t("issues.any")} />
+        <Select id="filter-category" label={t("issues.category")} value={category} onChange={(v) => update({ category: v })} options={CATEGORY_LABELS} any={t("issues.all")} />
         {isLandlord && (
           <Select
             id="filter-assignment"
-            label="Worker"
+            label={t("issues.worker")}
             value={assignment}
             onChange={(v) => update({ assignment: v })}
-            options={{ unassigned: "No worker yet", assigned: "Assigned" }}
-            any="Any"
+            options={{ unassigned: t("issues.noWorkerYet"), assigned: t("issues.assigned") }}
+            any={t("issues.any")}
           />
         )}
         {Object.keys(propertyOptions).length > 1 && (
-          <Select id="filter-property" label="Property" value={propertyId} onChange={(v) => update({ propertyId: v })} options={propertyOptions} any="All properties" />
+          <Select id="filter-property" label={t("issues.property")} value={propertyId} onChange={(v) => update({ propertyId: v })} options={propertyOptions} any={t("issues.allProperties")} />
         )}
-        <Select id="filter-sort" label="Sort" value={sort} onChange={(v) => update({ sort: v })} options={SORT_LABELS} />
+        <Select id="filter-sort" label={t("issues.sort")} value={sort} onChange={(v) => update({ sort: v })} options={SORT_LABELS} />
         {filtered && (
           <button type="button" className="button--ghost button--small" onClick={clearFilters}>
-            Clear filters
+            {t("issues.clearFilters")}
           </button>
         )}
       </div>
 
       {issues.error ? (
-        <ErrorMessage error={issues.error} title="Couldn't load issues" onRetry={issues.reload} />
+        <ErrorMessage error={issues.error} title={t("issues.couldntLoad")} onRetry={issues.reload} />
       ) : !issues.items ? (
-        <Skeleton variant="list" count={4} label="Loading issues…" />
+        <Skeleton variant="list" count={4} label={t("issues.loading")} />
       ) : issues.items.length === 0 ? (
         filtered ? (
           <EmptyState
-            title="No issues match these filters."
+            title={t("issues.noMatchTitle")}
             action={
               <button type="button" className="button--ghost" onClick={clearFilters}>
-                Clear filters
+                {t("issues.clearFilters")}
               </button>
             }
           >
-            Try a different search, or widen the filters.
+            {t("issues.noMatchText")}
           </EmptyState>
         ) : (
           <EmptyState
             icon="✓"
-            title={status === "active" ? "No active issues." : "No issues here."}
+            title={t(status === "active" ? "issues.noActive" : "issues.noneHere")}
             action={
               role === "tenant" && (
                 <Link to="/issues/new" className="button">
-                  Report an issue
+                  {t("issues.report")}
                 </Link>
               )
             }
           >
-            {{
-              landlord: "When a tenant reports something, it appears here.",
-              tenant: "If something in your home breaks, report it and follow it here.",
-              worker: "Accept a job offer from your dashboard and it appears here.",
-            }[role]}
+            {t(`issues.emptyText_${role}`)}
           </EmptyState>
         )
       ) : (
         <div aria-busy={issues.loading}>
           <IssueList issues={issues.items} showReporter={role !== "tenant"} />
-          <LoadMore list={issues} label="Load more issues" noun="issues" />
+          <LoadMore list={issues} label={t("issues.loadMore")} noun={t("issues.noun")} />
         </div>
       )}
     </>

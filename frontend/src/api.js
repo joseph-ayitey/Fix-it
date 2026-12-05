@@ -4,6 +4,22 @@
 // Every path, query parameter and body here follows backend/openapi.yaml (the contract).
 
 import { MAX_UPLOAD_BYTES, shrinkPhoto, squarePhoto } from "./shrinkPhoto.js";
+import { formatNumber, getLanguage, t } from "./i18n/index.js";
+
+// A deactivated account keeps an English placeholder name (roadmap phase 6). Nobody may
+// choose one as their own name, so it's safe to translate them wherever a name arrives.
+const FORMER_NAMES = { "Former tenant": "tenant", "Former landlord": "landlord", "Former worker": "worker" };
+
+/** Every `name` / `…Name` field holding a former-account name, in the current language. */
+export function translateFormerNames(value) {
+  if (getLanguage() === "en" || value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(translateFormerNames);
+  const out = {};
+  for (const [key, v] of Object.entries(value)) {
+    out[key] = typeof v === "string" && /(^n|N)ame$/.test(key) && FORMER_NAMES[v] ? t(`common.former_${FORMER_NAMES[v]}`) : translateFormerNames(v);
+  }
+  return out;
+}
 
 const BASE = "/api";
 const TOKEN_KEY = "fixit.token";
@@ -100,7 +116,7 @@ async function request(path, { method = "GET", body, signal, headers: extraHeade
     });
   } catch (err) {
     if (err.name === "AbortError") throw err;
-    throw new ApiRequestError("Can't reach the FixIt server. Is the backend running?", { status: 0 });
+    throw new ApiRequestError(t("errors.unreachable"), { status: 0 });
   }
 
   const text = await res.text();
@@ -110,7 +126,7 @@ async function request(path, { method = "GET", body, signal, headers: extraHeade
       data = JSON.parse(text);
     } catch {
       // e.g. an HTML error page from a proxy when the backend is down.
-      throw new ApiRequestError(`Unexpected response from the server (HTTP ${res.status})`, { status: res.status });
+      throw new ApiRequestError(t("errors.unexpectedResponse", { status: res.status }), { status: res.status });
     }
   }
 
@@ -118,7 +134,7 @@ async function request(path, { method = "GET", body, signal, headers: extraHeade
     if (res.status === 401 && token) onUnauthorized();
     // Errors are application/problem+json: { type, title, status, detail?, instance?, errors? }.
     const problem = data && typeof data === "object" ? data : {};
-    throw new ApiRequestError(problem.detail || problem.title || `Request failed (HTTP ${res.status})`, {
+    throw new ApiRequestError(problem.detail || problem.title || t("errors.requestFailed", { status: res.status }), {
       status: res.status,
       type: problem.type,
       title: problem.title,
@@ -126,7 +142,7 @@ async function request(path, { method = "GET", body, signal, headers: extraHeade
       errors: Array.isArray(problem.errors) ? problem.errors : [],
     });
   }
-  return { status: res.status, data, headers: res.headers };
+  return { status: res.status, data: translateFormerNames(data), headers: res.headers };
 }
 
 const get = async (path, opts) => (await request(path, opts)).data;
@@ -138,7 +154,10 @@ async function toForm(fields, files) {
   const total = photos.reduce((sum, f) => sum + f.size, 0);
   if (total > MAX_UPLOAD_BYTES) {
     throw new Error(
-      `Your photos add up to ${(total / 1024 / 1024).toFixed(1)} MB, more than the ${MAX_UPLOAD_BYTES / 1024 / 1024} MB that can be sent at once. Remove one or two and try again.`,
+      t("errors.photosTooLarge", {
+        total: formatNumber(total / 1024 / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+        max: MAX_UPLOAD_BYTES / 1024 / 1024,
+      }),
     );
   }
   const form = new FormData();
@@ -175,6 +194,10 @@ export const api = {
     return send("PUT", "/auth/me/photo", form);
   },
   removeProfilePhoto: () => send("DELETE", "/auth/me/photo"),
+  /** What deactivating would do, and for landlords what's in the way (roadmap phase 6). */
+  deactivationPlan: (opts) => get("/auth/me/deactivation", opts),
+  /** Instant and final. Resolves once the account is gone; sign out locally afterwards. */
+  deactivate: (currentPassword) => send("POST", "/auth/me/deactivate", { currentPassword }),
 
   /** params: { limit, cursor, q } */
   listProperties: (params, opts) => get(`/properties${query(params)}`, opts),
@@ -225,7 +248,7 @@ export const api = {
   photoBlob: async (url, { signal } = {}) => {
     const token = tokenStore.get();
     const res = await fetch(url, { signal, headers: token ? { Authorization: `Bearer ${token}` } : {} });
-    if (!res.ok) throw new ApiRequestError(`Couldn't load photo (HTTP ${res.status})`, { status: res.status });
+    if (!res.ok) throw new ApiRequestError(t("errors.photoLoadFailed", { status: res.status }), { status: res.status });
     return res.blob();
   },
   changeStatus: (id, status, note) => send("PATCH", `/issues/${id}/status`, note ? { status, note } : { status }),

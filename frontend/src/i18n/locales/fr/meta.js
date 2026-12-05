@@ -1,0 +1,16 @@
+export default {
+  home: "FixIt : les réparations du logement, réglées, pour propriétaires, locataires et artisans",
+  login: "Se connecter",
+  signup: "Créer votre compte",
+  dashboard: "Tableau de bord",
+  newIssue: "Signaler un problème",
+  issue: "Signalement",
+  issues: "Signalements",
+  newProperty: "Ajouter un logement",
+  property: "Logement",
+  properties: "Logements",
+  join: "Rejoindre votre logement",
+  team: "Équipe",
+  profile: "Votre profil",
+  notFound: "Page introuvable",
+};
