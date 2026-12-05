@@ -1,9 +1,19 @@
 import { Router } from "express";
-import { authenticate, createUser, ROLES, updateProfile } from "../models/users.js";
+import {
+  authenticate,
+  changeEmail,
+  changePassword,
+  createUser,
+  removeProfilePhoto,
+  ROLES,
+  setProfilePhoto,
+  updateProfile,
+} from "../models/users.js";
+import { checkPhotos } from "../utils/photos.js";
 import { TRADES } from "../utils/people.js";
 import { requireAuth } from "../middleware/auth.js";
 import { signToken } from "../utils/token.js";
-import { unauthorized } from "../utils/errors.js";
+import { badRequest, unauthorized } from "../utils/errors.js";
 import { validate } from "../utils/validate.js";
 
 const router = Router();
@@ -38,12 +48,55 @@ router.get("/me", requireAuth, (req, res) => {
   res.json({ user: req.user });
 });
 
-// PATCH /api/auth/me  { name?, trade?, area? }: update your own profile
+// PATCH /api/auth/me: update your own profile (roadmap phase 5). Only the fields you
+// send change; an empty value clears an optional field. Some fields are for one role only.
 router.patch("/me", requireAuth, async (req, res) => {
-  const input = validate(req.body, { name: { min: 1, max: 200 }, trade: { oneOf: Object.keys(TRADES) }, area: { max: 200 } });
+  const { available, ...text } = req.body;
+  const input = validate(text, {
+    name: { min: 1, max: 200 },
+    phone: { max: 40 },
+    trade: { oneOf: Object.keys(TRADES) },
+    area: { max: 200 },
+    bio: { max: 1000 },
+    company: { max: 200 },
+    accessNotes: { max: 1000 },
+    visitTimes: { max: 200 },
+  });
   // validate() turns omitted fields into null; only pass on what was actually sent.
-  const changes = Object.fromEntries(Object.keys(req.body).map((k) => [k, input[k]]));
+  const changes = Object.fromEntries(Object.keys(text).map((k) => [k, input[k]]));
+  if ("available" in req.body) changes.available = available; // a boolean; the contract checked it
   res.json({ user: await updateProfile(req.user, changes) });
+});
+
+// POST /api/auth/me/password  { currentPassword, newPassword }  -> 204
+router.post("/me/password", requireAuth, async (req, res) => {
+  const input = validate(req.body, {
+    currentPassword: { required: true, max: 200 },
+    newPassword: { required: true, min: 8, max: 200 },
+  });
+  await changePassword(req.user, input);
+  res.status(204).end();
+});
+
+// POST /api/auth/me/email  { email, currentPassword }  -> 200 { user }
+router.post("/me/email", requireAuth, async (req, res) => {
+  const input = validate(req.body, {
+    email: { type: "email", required: true, max: 320 },
+    currentPassword: { required: true, max: 200 },
+  });
+  res.json({ user: await changeEmail(req.user, input) });
+});
+
+// PUT /api/auth/me/photo: multipart/form-data with one image in "photo" (parsed in server.js)
+router.put("/me/photo", requireAuth, async (req, res) => {
+  if (!req.files?.length) throw badRequest("choose a photo to upload", [{ field: "photo", message: "is required" }]);
+  const [photo] = checkPhotos(req.files, "photo");
+  res.json({ user: await setProfilePhoto(req.user, photo) });
+});
+
+// DELETE /api/auth/me/photo: back to initials
+router.delete("/me/photo", requireAuth, async (req, res) => {
+  res.json({ user: await removeProfilePhoto(req.user) });
 });
 
 export default router;

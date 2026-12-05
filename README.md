@@ -162,8 +162,8 @@ cd backend && npx @redocly/cli lint openapi.yaml   # or from backend/ (same rule
 ## Tests
 
 ```bash
-cd backend && npm test     # 113 tests against real PostgreSQL (needs `docker compose up -d db`)
-cd frontend && npm test    # 75 tests, offline (jsdom, fake fetch)
+cd backend && npm test     # 123 tests against real PostgreSQL (needs `docker compose up -d db`)
+cd frontend && npm test    # 84 tests, offline (jsdom, fake fetch)
 cd mcp && npm test         # 11 tests, offline (real MCP client, fake API)
 ```
 
@@ -326,20 +326,20 @@ and background jobs.
 Everyone (tenants, landlords and workers) gets a profile page, and the whole app can be
 used in English, Spanish or French. FixIt is for people from many countries, so
 understanding every page in your own language matters.
-- [ ] **Account menu in the header:** the name and role become one menu button with the user's photo (or their initials until they add one): *Signed in as tenant · Profile · Sign out*
-- [ ] **Profile page** (`/profile`), one card per topic:
-  - [ ] **About you** (everyone): name, phone (optional), profile photo
-  - [ ] **Your work** (workers): trade and area (exist already), a short bio, availability (*available* / *fully booked*)
-  - [ ] **Your business** (landlords): company name (optional), contact phone
-  - [ ] **Access to your home** (tenants): notes for workers ("ring bell 2, there's a dog") and the best times to visit
-  - [ ] **Sign-in:** change email or password, both confirmed with the current password
-- [ ] **Profile photo:** shrunk in the browser like issue photos (square, small), stored in the database until photos move to object storage (phase 3); shown in the menu, on the timeline and in the worker directory
-- [ ] **Privacy:** phone numbers and home access notes are shown only to people who share an active issue with you, never in the directory or to strangers. Every extra field is optional
+- [x] **Account menu in the header:** the name and role become one menu button with the user's photo (or their initials until they add one): *Signed in as tenant · Profile · Sign out*
+- [x] **Profile page** (`/profile`), one card per topic:
+  - [x] **About you** (everyone): name, phone (optional), profile photo
+  - [x] **Your work** (workers): trade and area (exist already), a short bio, availability (*available* / *fully booked*)
+  - [x] **Your business** (landlords): company name (optional), contact phone
+  - [x] **Access to your home** (tenants): notes for workers ("ring bell 2, there's a dog") and the best times to visit
+  - [x] **Sign-in:** change email or password, both confirmed with the current password
+- [x] **Profile photo:** shrunk in the browser like issue photos (square, small), stored in the database until photos move to object storage (phase 3); shown in the menu, on the timeline and in the worker directory
+- [x] **Privacy:** phone numbers and home access notes are shown only to people who share an active issue with you, never in the directory or to strangers. Every extra field is optional
 - [ ] **Choose your language from the first page:** a language switcher (English, Español, Français) in the header, next to the light/dark switch, on every page including the landing page and sign-up. The first visit follows the browser's language
 - [ ] **The language is saved to your profile**, so it follows you to every device after you sign in
 - [ ] **The whole interface translated:** every button, label, status and error message comes from one translation file per language, with dates and numbers in that language's format. What people write themselves (issue descriptions, comments) stays as they wrote it
 - [ ] **Later:** emails (phase 1) sent in each person's chosen language
-- [ ] **API:** `PATCH /auth/me` for the profile, a separate endpoint to change the password, and a migration for the new columns, all described in `openapi.yaml`
+- [x] **API:** `PATCH /auth/me` for the profile, separate endpoints to change the password and email, profile photos, and migration 005, all described in `openapi.yaml` ([decision record 0010](docs/decisions/0010-profiles.md))
 
 ### Phase 6: deactivate your account (instant and final)
 Lives at the bottom of the profile page (phase 5). Deactivation happens straight away

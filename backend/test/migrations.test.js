@@ -41,19 +41,19 @@ test("the schema is applied once and recorded; running again does nothing", asyn
 
 test("a new migration applies to an existing database and keeps its data", async () => {
   await query(`INSERT INTO users (email, name, password_hash, role) VALUES ('keep@x.test', 'Keep', 'h', 'landlord')`);
-  const dir = migrationsDir({ [`${NEXT}_add_phone.sql`]: "ALTER TABLE users ADD COLUMN phone text;" });
+  const dir = migrationsDir({ [`${NEXT}_add_nickname.sql`]: "ALTER TABLE users ADD COLUMN nickname text;" });
 
   const result = await migrate(getPool(), loadMigrations(dir));
-  assert.deepEqual(result.applied, [`${Number(NEXT)} add_phone`]);
-  assert.ok((await columns("users")).includes("phone"));
-  assert.equal((await one(`SELECT name, phone FROM users WHERE email = 'keep@x.test'`)).name, "Keep");
+  assert.deepEqual(result.applied, [`${Number(NEXT)} add_nickname`]);
+  assert.ok((await columns("users")).includes("nickname"));
+  assert.equal((await one(`SELECT name, nickname FROM users WHERE email = 'keep@x.test'`)).name, "Keep");
 
   assert.deepEqual((await migrate(getPool(), loadMigrations(dir))).applied, [], "never applied twice");
 });
 
 test("a failing migration is rolled back completely and stops startup", async () => {
   const dir = migrationsDir({
-    [`${NEXT}_add_phone.sql`]: "ALTER TABLE users ADD COLUMN phone text;", // already applied above
+    [`${NEXT}_add_nickname.sql`]: "ALTER TABLE users ADD COLUMN nickname text;", // already applied above
     [`${AFTER_NEXT}_half_broken.sql`]: "ALTER TABLE issues ADD COLUMN notes text;\nTHIS IS NOT SQL;",
   });
   await assert.rejects(

@@ -50,3 +50,32 @@ async function shrink(file) {
     return file;
   }
 }
+
+const AVATAR_SIDE = 512;
+
+/**
+ * A profile photo (roadmap phase 5): the middle square of the picture, at most 512 px,
+ * as a JPEG of typically 30 to 80 KB. Like shrinkPhoto, it falls back to the original
+ * file when the browser can't do it; the server checks the file either way.
+ * @param {File} file @returns {Promise<File>}
+ */
+export async function squarePhoto(file) {
+  if (file.type === "image/gif" || typeof createImageBitmap !== "function") return file;
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const side = Math.min(bitmap.width, bitmap.height);
+    const out = Math.min(AVATAR_SIDE, side);
+    const canvas = document.createElement("canvas");
+    canvas.width = out;
+    canvas.height = out;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, out, out);
+    ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, out, out);
+    bitmap.close();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", QUALITY));
+    return blob ? new File([blob], "profile.jpg", { type: "image/jpeg" }) : file;
+  } catch {
+    return file;
+  }
+}

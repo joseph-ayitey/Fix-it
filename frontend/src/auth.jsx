@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Navigate, useLocation } from "react-router-dom";
 import { api, setUnauthorizedHandler, tokenStore } from "./api.js";
 import { Loading } from "./components/Status.jsx";
+import { clearAvatarCache } from "./components/Avatar.jsx";
 
 const AuthContext = createContext(null);
 
@@ -11,6 +12,7 @@ export function AuthProvider({ children }) {
 
   const signOut = useCallback(() => {
     tokenStore.set(null);
+    clearAvatarCache();
     setState({ user: null, status: "signed-out" });
   }, []);
 
@@ -47,6 +49,8 @@ export function AuthProvider({ children }) {
         setState({ user, status: "signed-in" });
         return user;
       },
+      /** After another change to your account (photo, email): show the user the API returned. */
+      replaceUser: (user) => setState({ user, status: "signed-in" }),
       signOut,
     };
   }, [state, signOut]);

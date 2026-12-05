@@ -1,23 +1,12 @@
 import { useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { useApi } from "../useApi.js";
-import { EmptyState, ErrorMessage, Field, Skeleton } from "../components/Status.jsx";
+import { EmptyState, ErrorMessage, Skeleton } from "../components/Status.jsx";
+import Avatar from "../components/Avatar.jsx";
+import TradeSelect from "../components/TradeSelect.jsx";
 import { TRADES } from "../labels.js";
-
-function TradeSelect({ id, value, onChange, allowAll = false, required = false }) {
-  return (
-    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} required={required}>
-      <option value="">{allowAll ? "All trades" : "Choose…"}</option>
-      {Object.entries(TRADES).map(([v, label]) => (
-        <option key={v} value={v}>
-          {label}
-        </option>
-      ))}
-    </select>
-  );
-}
 
 /** Landlord: browse the directory. Offering a job happens from an issue ("Find a worker"). */
 function Directory() {
@@ -48,15 +37,20 @@ function Directory() {
           <ul className="issue-list">
             {found.data.items.map((w) => (
               <li key={w.id} className="issue-row">
-                <div className="issue-row__link">
-                  <div className="issue-row__title">
-                    {w.name} <span className="badge">{w.tradeLabel}</span>
-                    {w.worksForYou && <span className="badge badge--status-resolved">Works for you</span>}
-                  </div>
-                  <div className="issue-row__meta">
-                    {[w.area, `${w.completedJobs} job${w.completedJobs === 1 ? "" : "s"} completed`, `${w.activeJobs} active`]
-                      .filter(Boolean)
-                      .join(" · ")}
+                <div className="issue-row__link person-row">
+                  <Avatar name={w.name} photoUrl={w.photoUrl} />
+                  <div>
+                    <div className="issue-row__title">
+                      {w.name} <span className="badge">{w.tradeLabel}</span>
+                      {w.worksForYou && <span className="badge badge--status-resolved">Works for you</span>}
+                      {!w.available && <span className="badge">Fully booked</span>}
+                    </div>
+                    <div className="issue-row__meta">
+                      {[w.area, `${w.completedJobs} job${w.completedJobs === 1 ? "" : "s"} completed`, `${w.activeJobs} active`]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                    {w.bio && <p className="small person-row__bio">{w.bio}</p>}
                   </div>
                 </div>
               </li>
@@ -113,7 +107,8 @@ function LandlordTeam() {
             {team.data.items.map((w) => (
               <li key={w.id} className="issue-row">
                 <div className="issue-row__link team-row">
-                  <div>
+                  <Avatar name={w.name} photoUrl={w.photoUrl} />
+                  <div className="team-row__main">
                     <div className="issue-row__title">
                       {w.name} {w.trade && <span className="badge">{TRADES[w.trade]}</span>}
                     </div>
@@ -136,54 +131,32 @@ function LandlordTeam() {
 }
 
 function WorkerProfile() {
-  const { user, updateProfile } = useAuth();
-  const [form, setForm] = useState({ trade: user.trade ?? "", area: user.area ?? "" });
-  const [state, setState] = useState({ busy: false, error: null, saved: false });
+  const { user } = useAuth();
   const landlords = useApi((signal) => api.myLandlords({ signal }), [], { live: true });
-
-  async function onSubmit(e) {
-    e.preventDefault();
-    setState({ busy: true, error: null, saved: false });
-    try {
-      await updateProfile({ trade: form.trade, area: form.area || null });
-      setState({ busy: false, error: null, saved: true });
-    } catch (err) {
-      setState({ busy: false, error: err, saved: false });
-    }
-  }
 
   return (
     <>
       <div className="page-header">
-        <h1>Your work profile</h1>
+        <h1>Your landlords</h1>
         <p className="muted">Landlords find you by trade and area, and send you job offers. They don't see your email until you accept.</p>
       </div>
       <div className="detail">
-        <form className="panel stack" onSubmit={onSubmit}>
-          <h2 className="panel__title">Trade & area</h2>
-          {!user.trade && (
+        <section className="panel stack">
+          <h2 className="panel__title">Your work profile</h2>
+          {user.trade ? (
+            <p className="small">
+              <strong>{TRADES[user.trade]}</strong>
+              {user.area ? ` in ${user.area}` : ""} · {user.available === false ? "Fully booked" : "Taking new jobs"}
+            </p>
+          ) : (
             <div className="banner banner--info" role="status">
               Choose your trade so landlords can find you.
             </div>
           )}
-          <Field label="Trade" id="profile-trade" error={state.error?.fieldErrors?.trade}>
-            <TradeSelect id="profile-trade" value={form.trade} onChange={(trade) => setForm({ ...form, trade })} required />
-          </Field>
-          <Field label="Where you work" id="profile-area" hint="e.g. Barcelona, L'Hospitalet" error={state.error?.fieldErrors?.area}>
-            <input id="profile-area" maxLength={200} value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} />
-          </Field>
-          <ErrorMessage error={state.error} title="Couldn't save" />
-          {state.saved && (
-            <p className="small" role="status">
-              Saved.
-            </p>
-          )}
-          <div className="form__actions">
-            <button type="submit" disabled={state.busy || !form.trade}>
-              {state.busy ? "Saving…" : "Save"}
-            </button>
-          </div>
-        </form>
+          <p className="small">
+            <Link to="/profile">Edit your trade, area, bio and availability on your profile</Link>
+          </p>
+        </section>
         <section>
           <h2>Landlords you work for</h2>
           {landlords.error ? (
@@ -196,9 +169,14 @@ function WorkerProfile() {
               <ul className="issue-list">
                 {landlords.data.items.map((l) => (
                   <li key={l.id} className="issue-row">
-                    <div className="issue-row__link">
-                      <div className="issue-row__title">{l.name}</div>
-                      <div className="issue-row__meta">since {new Date(l.addedAt).toLocaleDateString()}</div>
+                    <div className="issue-row__link person-row">
+                      <Avatar name={l.name} photoUrl={l.photoUrl} />
+                      <div>
+                        <div className="issue-row__title">{l.name}</div>
+                        <div className="issue-row__meta">
+                          {[l.company, `since ${new Date(l.addedAt).toLocaleDateString()}`].filter(Boolean).join(" · ")}
+                        </div>
+                      </div>
                     </div>
                   </li>
                 ))}

@@ -2244,3 +2244,176 @@ html.theme-switching *:not(.theme-switch__thumb) {
   color: var(--danger);
   max-width: 40ch;
 }
+
+/* ---------- Profiles (roadmap phase 5) ---------- */
+
+/* A photo, or initials on a soft accent background. Always next to a written name. */
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+  user-select: none;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.avatar--small {
+  width: 28px;
+  height: 28px;
+  font-size: 0.7rem;
+}
+.avatar--medium {
+  width: 32px;
+  height: 32px;
+  font-size: 0.75rem;
+}
+.avatar--large {
+  width: 96px;
+  height: 96px;
+  font-size: 1.75rem;
+}
+.timeline__head .avatar {
+  margin-right: 6px;
+}
+
+/* Header: account button and its panel */
+.account {
+  position: relative;
+}
+.account__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+}
+.account__name {
+  font-size: 0.875rem;
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account__caret {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.account__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 1000; /* above the dashboard map */
+  min-width: 220px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+}
+.account__who {
+  margin: 4px 8px 8px;
+  font-size: 0.875rem;
+}
+.account__email {
+  display: block;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.account__link {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+  background: none;
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+.account__link:hover,
+.account__link:focus-visible {
+  background: var(--bg);
+  color: var(--text);
+}
+.account__signout {
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 8px 8px;
+  margin-top: 4px;
+}
+
+/* A person in a list: photo, then name and details */
+.person-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.person-row__bio {
+  margin: 4px 0 0;
+}
+.team-row__main {
+  flex: 1;
+}
+.people {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+/* The profile page */
+.profile {
+  max-width: 760px;
+}
+.profile__photo {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.profile__photo-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.profile__signin {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 24px;
+}
+.profile__subtitle {
+  font-size: 0.95rem;
+  margin: 0;
+}
+.profile__saved {
+  color: var(--success-text);
+  margin: 0;
+}
+.radio {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 4px 0;
+}
+
+@media (max-width: 640px) {
+  .account__name {
+    display: none;
+  }
+}

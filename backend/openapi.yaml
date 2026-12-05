@@ -35,7 +35,7 @@ tags:
   - name: Health
     description: Is the API up, and can it reach its database?
   - name: Auth
-    description: Accounts, signing in, your own profile.
+    description: Accounts, signing in, your own profile and photo, other people's photos (roadmap phase 5).
   - name: Properties
     description: A landlord's properties, and tenants joining them with a join code.
   - name: Issues
@@ -125,7 +125,13 @@ paths:
       tags: [Auth]
       operationId: updateMe
       summary: Update your own profile
-      description: Only the fields you send change. `trade` and `area` are for workers only.
+      description: |
+        Only the fields you send change; an empty string or `null` clears an optional
+        field. Some fields belong to one role, and sending another role's is a `400`:
+        workers `trade`, `area`, `bio`, `available`; landlords `company`; tenants
+        `accessNotes`, `visitTimes`. Your phone number and a tenant's access notes are
+        shown only to the people on an issue you share, while it's active (see
+        `IssuePerson`).
       requestBody:
         required: true
         content:
@@ -139,6 +145,115 @@ paths:
               schema: { $ref: "#/components/schemas/MeResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /auth/me/password:
+    post:
+      tags: [Auth]
+      operationId: changePassword
+      summary: Change your password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasswordChange" }
+      responses:
+        "204": { description: Changed. Your current sign-in keeps working. }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /auth/me/email:
+    post:
+      tags: [Auth]
+      operationId: changeEmail
+      summary: Change the email you sign in with
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailChange" }
+      responses:
+        "200":
+          description: The updated user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /auth/me/photo:
+    put:
+      tags: [Auth]
+      operationId: setProfilePhoto
+      summary: Upload or replace your profile photo
+      description: |
+        `multipart/form-data` with one image in `photo` (JPEG, PNG, WebP or GIF, at most
+        8 MB; the real file type is checked). The web app makes it a small square first.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/ProfilePhotoUpload" }
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png, image/webp, image/gif
+      responses:
+        "200":
+          description: The updated user, with a new `photoUrl`.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+    delete:
+      tags: [Auth]
+      operationId: removeProfilePhoto
+      summary: Remove your profile photo
+      description: Your initials are shown instead.
+      responses:
+        "200":
+          description: The updated user, with `photoUrl` null.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /users/{userId}/photo:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [Auth]
+      operationId: getProfilePhoto
+      summary: Download someone's profile photo
+      description: |
+        Use the `photoUrl` the API gives you. Only for people you already see somewhere
+        in the app: yourself, workers in the directory (landlords), your landlord or
+        tenants, a landlord and worker connected by an offer or a job, and the people on
+        an issue you share. Anyone else is a `404`, as if they had no photo.
+      parameters:
+        - name: v
+          in: query
+          description: The photo's version (from `photoUrl`); a new photo gets a new one.
+          schema: { type: string, pattern: "^[0-9]{1,15}$" }
+      responses:
+        "200":
+          description: The image.
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+            image/gif:
+              schema: { type: string, format: binary }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /properties:
     get:
@@ -759,8 +874,8 @@ paths:
       operationId: findWorkers
       summary: Find workers by trade (landlords)
       description: |
-        Workers in `city` first, then those who already work for you, then by jobs
-        completed. At most 50; `page.nextCursor` is always null. No contact details:
+        Workers taking new jobs before fully booked ones, then those in `city`, then
+        those who already work for you, then by jobs completed. At most 50; `page.nextCursor` is always null. No contact details:
         names are shortened ("Marc R.") until a worker accepts one of your offers.
       parameters:
         - name: trade
@@ -1077,6 +1192,15 @@ components:
         area:
           type: [string, "null"]
           description: Workers only. Where they work, e.g. "Barcelona".
+        phone: { type: [string, "null"] }
+        photoUrl:
+          type: [string, "null"]
+          description: Download it with your token (see getProfilePhoto); `null` = no photo, show initials.
+        bio: { type: [string, "null"], description: Workers only. }
+        available: { type: boolean, description: "Workers only: taking new jobs (`false` = fully booked)." }
+        company: { type: [string, "null"], description: Landlords only. }
+        accessNotes: { type: [string, "null"], description: "Tenants only: how a worker gets in, e.g. \"ring bell 2\"." }
+        visitTimes: { type: [string, "null"], description: Tenants only. The best times to visit. }
         createdAt: { type: string, format: date-time }
     AuthResult:
       type: object
@@ -1115,8 +1239,40 @@ components:
       additionalProperties: false
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
+        phone:
+          type: [string, "null"]
+          maxLength: 40
+          pattern: "^$|^[0-9+()./ -]{6,40}$"
+          description: Digits, spaces and + ( ) . / - only.
         trade: { $ref: "#/components/schemas/Trade" }
         area: { type: [string, "null"], maxLength: 200 }
+        bio: { type: [string, "null"], maxLength: 1000 }
+        available: { type: boolean }
+        company: { type: [string, "null"], maxLength: 200 }
+        accessNotes: { type: [string, "null"], maxLength: 1000 }
+        visitTimes: { type: [string, "null"], maxLength: 200 }
+    PasswordChange:
+      type: object
+      required: [currentPassword, newPassword]
+      additionalProperties: false
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 200, writeOnly: true }
+        newPassword: { type: string, minLength: 8, maxLength: 200, writeOnly: true }
+    EmailChange:
+      type: object
+      required: [email, currentPassword]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email, maxLength: 320 }
+        currentPassword: { type: string, minLength: 1, maxLength: 200, writeOnly: true }
+    ProfilePhotoUpload:
+      type: object
+      description: |
+        `photo` is required; the API answers `400` without it. (It isn't marked required
+        here because the request check runs before files are read.)
+      additionalProperties: false
+      properties:
+        photo: { type: string, format: binary }
 
     # ---------- Properties ----------
     PersonContact:
@@ -1433,10 +1589,34 @@ components:
             events:
               type: array
               items: { $ref: "#/components/schemas/IssueEvent" }
+            people:
+              type: array
+              description: The issue's landlord, tenant and (if assigned) worker, in that order.
+              items: { $ref: "#/components/schemas/IssuePerson" }
             offers:
               type: array
               description: Landlords only. Newest first, so the first item is the latest offer.
               items: { $ref: "#/components/schemas/IssueOffer" }
+    IssuePerson:
+      type: object
+      description: |
+        Someone on the issue, as YOU may see them. Contact details only while the issue
+        isn't closed: phone numbers between the landlord and the tenant, and the landlord
+        and the worker (never tenant and worker, who talk on the timeline); the tenant's
+        access notes and visit times for the landlord and the assigned worker. Otherwise
+        those fields are `null`. You always see your own.
+      required: [id, role, name, photoUrl, phone, company, tradeLabel, accessNotes, visitTimes]
+      additionalProperties: false
+      properties:
+        id: { type: integer }
+        role: { $ref: "#/components/schemas/Role" }
+        name: { type: string }
+        photoUrl: { type: [string, "null"] }
+        phone: { type: [string, "null"] }
+        company: { type: [string, "null"], description: Landlords only. }
+        tradeLabel: { type: [string, "null"], description: Workers only. }
+        accessNotes: { type: [string, "null"] }
+        visitTimes: { type: [string, "null"] }
     IssuePage:
       type: object
       required: [items, page]
@@ -1573,7 +1753,7 @@ components:
     # ---------- Team ----------
     TeamWorker:
       type: object
-      required: [id, name, email, trade, area, addedAt, activeJobs]
+      required: [id, name, email, trade, area, photoUrl, addedAt, activeJobs]
       additionalProperties: false
       properties:
         id: { type: integer }
@@ -1584,6 +1764,7 @@ components:
             - { $ref: "#/components/schemas/Trade" }
             - { type: "null" }
         area: { type: [string, "null"] }
+        photoUrl: { type: [string, "null"] }
         addedAt: { type: string, format: date-time }
         activeJobs: { type: integer, minimum: 0 }
     TeamWorkerPage:
@@ -1597,11 +1778,13 @@ components:
         page: { $ref: "#/components/schemas/PageInfo" }
     TeamLandlord:
       type: object
-      required: [id, name, addedAt]
+      required: [id, name, company, photoUrl, addedAt]
       additionalProperties: false
       properties:
         id: { type: integer }
         name: { type: string }
+        company: { type: [string, "null"] }
+        photoUrl: { type: [string, "null"] }
         addedAt: { type: string, format: date-time }
     TeamLandlordPage:
       type: object
@@ -1614,7 +1797,7 @@ components:
         page: { $ref: "#/components/schemas/PageInfo" }
     DirectoryWorker:
       type: object
-      required: [id, name, trade, tradeLabel, area, worksForYou, completedJobs, activeJobs, inArea]
+      required: [id, name, trade, tradeLabel, area, bio, available, photoUrl, worksForYou, completedJobs, activeJobs, inArea]
       additionalProperties: false
       properties:
         id: { type: integer }
@@ -1622,6 +1805,9 @@ components:
         trade: { $ref: "#/components/schemas/Trade" }
         tradeLabel: { type: string, example: Plumber }
         area: { type: [string, "null"] }
+        bio: { type: [string, "null"] }
+        available: { type: boolean, description: "`false` = fully booked: listed after those taking new jobs." }
+        photoUrl: { type: [string, "null"] }
         worksForYou: { type: boolean }
         completedJobs: { type: integer, minimum: 0 }
         activeJobs: { type: integer, minimum: 0 }

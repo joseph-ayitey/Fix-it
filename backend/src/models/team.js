@@ -9,15 +9,17 @@
 import { iso, many, params, query, transaction } from "../db/index.js";
 import { notFound } from "../utils/errors.js";
 import { shortName, TRADES } from "../utils/people.js";
+import { photoUrl } from "./users.js";
 
 /** Landlord's view: workers who have accepted at least one of their jobs. */
 export async function listWorkers(landlord) {
   const rows = await many(
-    `SELECT u.id, u.name, u.email, u.trade, u.area, lw.added_at,
+    `SELECT u.id, u.name, u.email, u.trade, u.area, lw.added_at, ph.updated_at AS photo_updated_at,
             (SELECT count(*) FROM issues i JOIN properties p ON p.id = i.property_id
               WHERE i.assigned_worker_id = u.id AND p.landlord_id = lw.landlord_id
                 AND i.status IN ('open', 'in_progress'))::int AS active_jobs
      FROM landlord_workers lw JOIN users u ON u.id = lw.worker_id
+     LEFT JOIN user_photos ph ON ph.user_id = u.id
      WHERE lw.landlord_id = $1 ORDER BY u.name, u.id`,
     [landlord.id],
   );
@@ -27,25 +29,34 @@ export async function listWorkers(landlord) {
     email: r.email, // they've accepted a job from this landlord, so they're in contact
     trade: r.trade,
     area: r.area,
+    photoUrl: photoUrl(r.id, r.photo_updated_at),
     addedAt: iso(r.added_at),
     activeJobs: r.active_jobs,
   }));
 }
 
-/** Worker's view: the landlords they work for. Names only. */
+/** Worker's view: the landlords they work for: name, company and photo, no contact details. */
 export async function listLandlordsFor(worker) {
   const rows = await many(
-    `SELECT u.id, u.name, lw.added_at FROM landlord_workers lw JOIN users u ON u.id = lw.landlord_id
+    `SELECT u.id, u.name, u.company, lw.added_at, ph.updated_at AS photo_updated_at
+     FROM landlord_workers lw JOIN users u ON u.id = lw.landlord_id
+     LEFT JOIN user_photos ph ON ph.user_id = u.id
      WHERE lw.worker_id = $1 ORDER BY u.name, u.id`,
     [worker.id],
   );
-  return rows.map((r) => ({ id: r.id, name: r.name, addedAt: iso(r.added_at) }));
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    company: r.company ?? null,
+    photoUrl: photoUrl(r.id, r.photo_updated_at),
+    addedAt: iso(r.added_at),
+  }));
 }
 
 /**
- * The directory. Workers with the trade (all trades if none given); those whose area
- * mentions `city` first, then those who already work for this landlord, then by
- * experience. Workers who haven't set a trade yet don't appear.
+ * The directory. Workers with the trade (all trades if none given); those taking new
+ * jobs before those who are fully booked, then those whose area mentions `city`, then
+ * those who already work for this landlord, then by experience. Workers who haven't set a trade yet don't appear.
  */
 export async function findWorkers(landlord, { trade, city } = {}) {
   const p = params();
@@ -55,14 +66,14 @@ export async function findWorkers(landlord, { trade, city } = {}) {
   const cityParam = p(city ? `%${city}%` : null);
 
   const rows = await many(
-    `SELECT u.id, u.name, u.trade, u.area,
+    `SELECT u.id, u.name, u.trade, u.area, u.bio, u.available, ph.updated_at AS photo_updated_at,
             EXISTS (SELECT 1 FROM landlord_workers lw WHERE lw.worker_id = u.id AND lw.landlord_id = ${landlordId}) AS works_for_you,
             (SELECT count(*) FROM issues i WHERE i.assigned_worker_id = u.id AND i.status = 'closed')::int AS completed_jobs,
             (SELECT count(*) FROM issues i WHERE i.assigned_worker_id = u.id AND i.status IN ('open', 'in_progress'))::int AS active_jobs,
             (${cityParam}::text IS NOT NULL AND u.area ILIKE ${cityParam}) AS in_area
-     FROM users u
+     FROM users u LEFT JOIN user_photos ph ON ph.user_id = u.id
      WHERE ${where.join(" AND ")}
-     ORDER BY in_area DESC, works_for_you DESC, completed_jobs DESC, u.name
+     ORDER BY u.available DESC, in_area DESC, works_for_you DESC, completed_jobs DESC, u.name
      LIMIT 50`,
     p.values,
   );
@@ -72,6 +83,9 @@ export async function findWorkers(landlord, { trade, city } = {}) {
     trade: r.trade,
     tradeLabel: TRADES[r.trade],
     area: r.area,
+    bio: r.bio ?? null,
+    available: r.available,
+    photoUrl: photoUrl(r.id, r.photo_updated_at),
     worksForYou: r.works_for_you,
     completedJobs: r.completed_jobs,
     activeJobs: r.active_jobs,

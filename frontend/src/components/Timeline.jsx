@@ -1,4 +1,5 @@
 import { ago, formatDate, STATUS_SHORT } from "../labels.js";
+import Avatar from "./Avatar.jsx";
 import PhotoGallery from "./PhotoGallery.jsx";
 
 function describe(event) {
@@ -17,8 +18,13 @@ function describe(event) {
   return `changed status: ${STATUS_SHORT[event.fromStatus]} → ${STATUS_SHORT[event.toStatus]}`;
 }
 
-/** The issue's permanent record: who did what, when. */
-export default function Timeline({ events, viewerId }) {
+/**
+ * The issue's permanent record: who did what, when. `people` (the issue's landlord,
+ * tenant and worker) gives the photos; anyone else, e.g. a worker taken off the job,
+ * shows their initials.
+ */
+export default function Timeline({ events, viewerId, people = [] }) {
+  const photos = new Map(people.map((p) => [p.id, p.photoUrl]));
   return (
     <ol className="timeline" aria-label="Issue history">
       {events.map((e) => (
@@ -29,6 +35,7 @@ export default function Timeline({ events, viewerId }) {
                 🔒 Private
               </span>
             )}
+            <Avatar name={e.actor.name} photoUrl={photos.get(e.actor.id)} />
             <strong>{e.actor.id === viewerId ? "You" : e.actor.name}</strong>
             <span className="muted"> ({e.actor.role}) {describe(e)}</span>
             <time className="timeline__time muted" dateTime={e.createdAt} title={formatDate(e.createdAt)}>

@@ -3,7 +3,7 @@
 // signals a sign-out when the server says the token is no longer valid.
 // Every path, query parameter and body here follows backend/openapi.yaml (the contract).
 
-import { MAX_UPLOAD_BYTES, shrinkPhoto } from "./shrinkPhoto.js";
+import { MAX_UPLOAD_BYTES, shrinkPhoto, squarePhoto } from "./shrinkPhoto.js";
 
 const BASE = "/api";
 const TOKEN_KEY = "fixit.token";
@@ -163,7 +163,18 @@ export const api = {
   register: (body) => send("POST", "/auth/register", body),
   login: (body) => send("POST", "/auth/login", body),
   me: (opts) => get("/auth/me", opts),
+  /** changes: any of name, phone and your role's fields (roadmap phase 5). */
   updateMe: (changes) => send("PATCH", "/auth/me", changes),
+  changePassword: (currentPassword, newPassword) => send("POST", "/auth/me/password", { currentPassword, newPassword }),
+  changeEmail: (email, currentPassword) => send("POST", "/auth/me/email", { email, currentPassword }),
+  /** Crops the photo to a small square in the browser first. Resolves to { user }. */
+  setProfilePhoto: async (file) => {
+    const form = new FormData();
+    const photo = await squarePhoto(file);
+    form.append("photo", photo, photo.name);
+    return send("PUT", "/auth/me/photo", form);
+  },
+  removeProfilePhoto: () => send("DELETE", "/auth/me/photo"),
 
   /** params: { limit, cursor, q } */
   listProperties: (params, opts) => get(`/properties${query(params)}`, opts),

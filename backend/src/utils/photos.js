@@ -34,8 +34,25 @@ export const acceptPhotos = multer({
   limits: { fileSize: MAX_PHOTO_BYTES, files: MAX_PHOTOS, fields: 20 },
 }).array("photos", MAX_PHOTOS);
 
-/** Turn multer's limit errors into messages a person can act on. */
-export function describeMulterError(err) {
+/**
+ * multer middleware for a profile photo (roadmap phase 5): one file in the "photo" field.
+ * As a list of one (req.files), because that's where the contract check looks for files.
+ */
+export const acceptProfilePhoto = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_PHOTO_BYTES, files: 1, fields: 0 },
+}).array("photo", 1);
+
+/**
+ * Turn multer's limit errors into messages a person can act on.
+ * @param {string} field the upload's form field: "photos" (issues) or "photo" (profile)
+ */
+export function describeMulterError(err, field = "photos") {
+  if (field === "photo") {
+    return err.code === "LIMIT_FILE_SIZE"
+      ? `the photo must be at most ${MAX_PHOTO_BYTES / 1024 / 1024} MB`
+      : `send one photo, in the "photo" field`;
+  }
   switch (err.code) {
     case "LIMIT_FILE_SIZE":
       return `each photo must be at most ${MAX_PHOTO_BYTES / 1024 / 1024} MB`;
@@ -71,14 +88,15 @@ function cleanOriginalName(name) {
  * Check every uploaded file. Throws 400 if any of them isn't a supported image.
  *
  * @param {Array<{ buffer: Buffer, originalname: string, size: number }>} files from multer
+ * @param {string} field the form field, named in the error: "photos" or "photo" (profile)
  * @returns {Array<{ storedName, originalName, mimeType, sizeBytes, data: Buffer }>}
  */
-export function checkPhotos(files = []) {
+export function checkPhotos(files = [], field = "photos") {
   return files.map((f) => {
     const type = detectImageType(f.buffer);
     if (!type) {
       throw badRequest(`"${cleanOriginalName(f.originalname)}" isn't a JPEG, PNG, WebP or GIF image`, [
-        { field: "photos", message: `"${cleanOriginalName(f.originalname)}" must be a JPEG, PNG, WebP or GIF image` },
+        { field, message: `"${cleanOriginalName(f.originalname)}" must be a JPEG, PNG, WebP or GIF image` },
       ]);
     }
     return {

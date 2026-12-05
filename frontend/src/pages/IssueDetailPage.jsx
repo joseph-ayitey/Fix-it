@@ -5,6 +5,7 @@ import { useAuth } from "../auth.jsx";
 import { useApi } from "../useApi.js";
 import { StatusBadge, UrgencyBadge } from "../components/Badges.jsx";
 import Timeline from "../components/Timeline.jsx";
+import IssuePeople from "../components/IssuePeople.jsx";
 import PhotoGallery from "../components/PhotoGallery.jsx";
 import PhotoPicker from "../components/PhotoPicker.jsx";
 import { ErrorMessage, Skeleton } from "../components/Status.jsx";
@@ -458,6 +459,7 @@ export default function IssueDetailPage() {
               </div>
             </dl>
           </div>
+          <IssuePeople people={issue.people} viewerId={user.id} closed={issue.status === "closed"} />
           <ConfirmationPanel issue={issue} role={user.role} onChanged={setData} onReload={reload} />
           {user.role === "landlord" && <WorkerPanel key={issue.id} issue={issue} onChanged={setData} onReload={reload} />}
           <StatusActions issue={issue} role={user.role} onChanged={setData} onReload={reload} />
@@ -465,7 +467,7 @@ export default function IssueDetailPage() {
 
         <section>
           <h2>History</h2>
-          <Timeline events={issue.events} viewerId={user.id} />
+          <Timeline events={issue.events} viewerId={user.id} people={issue.people} />
           {issue.status !== "closed" ? (
             <CommentForm issue={issue} role={user.role} onAdded={setData} />
           ) : (

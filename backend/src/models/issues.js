@@ -28,6 +28,7 @@ import { decodeCursor, DEFAULT_LIMIT, toPage } from "../utils/pagination.js";
 import { badRequest, conflict, forbidden, notFound } from "../utils/errors.js";
 import { checkPhotos, photoFilePath } from "../utils/photos.js";
 import { nameFor, TRADES } from "../utils/people.js";
+import { photoUrl } from "./users.js";
 import { requirePropertyAccess } from "./properties.js";
 
 export const CATEGORIES = ["plumbing", "electrical", "heating", "appliance", "structural", "pest", "security", "other"];
@@ -210,8 +211,48 @@ export async function listIssuesFor(
   return toPage(rows, limit, sort, (r) => toIssue(r, viewer));
 }
 
+/**
+ * The people on an issue (its landlord, tenant and worker) and what `viewer` may see of
+ * each (roadmap phase 5). Names follow nameFor(). Contact details only while the issue
+ * isn't closed, and only where the work needs them:
+ *   - phone numbers between the landlord and the tenant, and the landlord and the worker;
+ *     never between the tenant and the worker, who talk on the timeline (as before);
+ *   - the tenant's access notes and visit times: for the landlord and the assigned worker.
+ */
+async function issuePeople(viewer, row) {
+  const ids = [row.landlord_id, row.reported_by, row.assigned_worker_id].filter(Boolean);
+  const rows = await many(
+    `SELECT u.id, u.name, u.role, u.phone, u.company, u.trade, u.access_notes, u.visit_times, ph.updated_at AS photo_updated_at
+     FROM users u LEFT JOIN user_photos ph ON ph.user_id = u.id WHERE u.id = ANY($1::int[])`,
+    [ids],
+  );
+  const byId = new Map(rows.map((u) => [u.id, u]));
+  const active = row.status !== "closed";
+  return ids
+    .map((id) => byId.get(id))
+    .filter(Boolean)
+    .map((u) => {
+      const self = u.id === viewer.id;
+      const seesPhone = self || (active && (viewer.role === "landlord" || u.role === "landlord"));
+      const seesAccess = u.role === "tenant" && (self || (active && (viewer.role === "landlord" || viewer.id === row.assigned_worker_id)));
+      return {
+        id: u.id,
+        role: u.role,
+        name: nameFor(viewer, u),
+        photoUrl: photoUrl(u.id, u.photo_updated_at),
+        phone: seesPhone ? (u.phone ?? null) : null,
+        company: u.role === "landlord" ? (u.company ?? null) : null,
+        tradeLabel: u.role === "worker" ? (TRADES[u.trade] ?? null) : null,
+        accessNotes: seesAccess ? (u.access_notes ?? null) : null,
+        visitTimes: seesAccess ? (u.visit_times ?? null) : null,
+      };
+    });
+}
+
 export async function getIssueFor(viewer, id) {
-  const issue = toIssue(await requireIssueAccess(viewer, id), viewer);
+  const row = await requireIssueAccess(viewer, id);
+  const issue = toIssue(row, viewer);
+  issue.people = await issuePeople(viewer, row);
   const tenantView = viewer.role === "tenant";
 
   const photosByEvent = new Map();

@@ -114,14 +114,17 @@ export function startServer({ assistantModel = null, assistantTimeoutMs } = {}) 
     rmSync(uploadDir, { recursive: true, force: true });
   });
 
-  /** multipart POST: fields + files ([{ name, type, data: Buffer }]) under "photos". */
-  ctx.upload = async (urlPath, { token, fields = {}, files = [], headers: extraHeaders = {} }) => {
+  /**
+   * multipart upload: fields + files ([{ name, type, data: Buffer }]), by default a POST
+   * with the files under "photos" (issues). Profile photos: { method: "PUT", field: "photo" }.
+   */
+  ctx.upload = async (urlPath, { token, fields = {}, files = [], headers: extraHeaders = {}, method = "POST", field = "photos" }) => {
     await ready;
     const form = new FormData();
     for (const [k, v] of Object.entries(fields)) form.append(k, String(v));
-    for (const f of files) form.append("photos", new Blob([f.data], { type: f.type ?? "image/png" }), f.name ?? "photo.png");
+    for (const f of files) form.append(field, new Blob([f.data], { type: f.type ?? "image/png" }), f.name ?? "photo.png");
     const res = await fetch(`${ctx.baseUrl}${urlPath}`, {
-      method: "POST",
+      method,
       headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extraHeaders },
       body: form,
     });

@@ -23,6 +23,7 @@ const IssuesPage = lazy(() => import("./pages/IssuesPage.jsx"));
 const NewIssuePage = lazy(() => import("./pages/NewIssuePage.jsx"));
 const IssueDetailPage = lazy(() => import("./pages/IssueDetailPage.jsx"));
 const TeamPage = lazy(() => import("./pages/TeamPage.jsx"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage.jsx"));
 
 const authed = (element, role) => <RequireAuth role={role}>{element}</RequireAuth>;
 
@@ -56,6 +57,7 @@ export default function App() {
             <Route path="/issues/new" element={authed(<NewIssuePage />, "tenant")} />
             <Route path="/issues/:id" element={authed(<IssueDetailPage />)} />
             <Route path="/team" element={authed(<TeamPage />)} />
+            <Route path="/profile" element={authed(<ProfilePage />)} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>

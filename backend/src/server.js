@@ -14,13 +14,14 @@ import multer from "multer";
 import * as OpenApiValidator from "express-openapi-validator";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { acceptPhotos, describeMulterError } from "./utils/photos.js";
+import { acceptPhotos, acceptProfilePhoto, describeMulterError } from "./utils/photos.js";
 import { fieldErrorsFromValidator, problem } from "./utils/problems.js";
 import { initDb, closeDb, describeDatabase } from "./db/index.js";
 import { NominatimClient, noGeocoder } from "./utils/geocode.js";
 import { assertTokenConfig } from "./utils/token.js";
 import healthRouter from "./routes/health.js";
 import authRouter from "./routes/auth.js";
+import usersRouter from "./routes/users.js";
 import propertiesRouter from "./routes/properties.js";
 import issuesRouter from "./routes/issues.js";
 import teamRouter from "./routes/team.js";
@@ -53,6 +54,7 @@ export function createApp({
   // Photo uploads are multipart/form-data. Parse them BEFORE the contract check, so the
   // validator sees the form fields. (multer ignores JSON requests.)
   app.post(["/api/issues", "/api/issues/:issueId/comments"], acceptPhotos);
+  app.put("/api/auth/me/photo", acceptProfilePhoto);
 
   // Some POSTs have an OPTIONAL body (e.g. accepting an offer, with or without a
   // message). A request that sends no body at all is valid by the contract, but the
@@ -80,6 +82,7 @@ export function createApp({
 
   app.use("/api/health", healthRouter({ geocoder }));
   app.use("/api/auth", authRouter);
+  app.use("/api/users", usersRouter);
   app.use("/api/properties", propertiesRouter({ geocoder }));
   app.use("/api/issues", issuesRouter);
   app.use("/api/team", teamRouter);
@@ -99,9 +102,10 @@ export function createApp({
       body = problem(400, { detail: "the request body is not valid JSON", instance });
     } else if (err instanceof multer.MulterError) {
       status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
-      const detail = describeMulterError(err);
+      const field = instance === "/api/auth/me/photo" ? "photo" : "photos";
+      const detail = describeMulterError(err, field);
       // A 400 is a validation error, so it names the field (contract: FieldError.field).
-      body = problem(status, { detail, instance, errors: status === 400 ? [{ field: "photos", message: detail }] : undefined });
+      body = problem(status, { detail, instance, errors: status === 400 ? [{ field, message: detail }] : undefined });
     } else if (Array.isArray(err.errors) && err.status && err.status < 500) {
       // From the contract validator.
       status = err.status;
