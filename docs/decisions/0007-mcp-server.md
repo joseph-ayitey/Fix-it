@@ -1,6 +1,6 @@
 # 0007: An MCP server that works through the REST API, as a signed-in user
 
-- **Status:** Accepted
+- **Status:** Accepted, extended by [0013](0013-mcp-hardening.md) (twelve tools, safety and error handling)
 - **Date:** 2026-12-03
 
 ## Context

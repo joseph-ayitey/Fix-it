@@ -6,11 +6,12 @@
 //   FIXIT_EMAIL      the FixIt account the assistant works as…
 //   FIXIT_PASSWORD
 //   FIXIT_TOKEN      …or a sign-in token instead of email + password
+//   FIXIT_TIMEOUT_MS how long to wait for each answer from FixIt (default 15000)
 //
 // stdout carries the MCP protocol, so anything for humans goes to stderr.
 
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { createApi } from "./api.js";
+import { createApi, DEFAULT_TIMEOUT_MS } from "./api.js";
 import { createServer } from "./server.js";
 
 try {
@@ -19,6 +20,7 @@ try {
     email: process.env.FIXIT_EMAIL,
     password: process.env.FIXIT_PASSWORD,
     token: process.env.FIXIT_TOKEN,
+    timeoutMs: process.env.FIXIT_TIMEOUT_MS ? Number(process.env.FIXIT_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS,
   });
   await createServer(api).connect(new StdioServerTransport());
   console.error("FixIt MCP server running (stdio)");

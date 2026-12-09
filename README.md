@@ -98,9 +98,10 @@ recorded in [docs/decisions/](docs/decisions/README.md).
   [`scripts/check-all.mjs`](scripts/check-all.mjs); it can't commit, push or read `.env`.
 - **MCP server** (advanced option): [`mcp/`](mcp/README.md) lets an AI assistant such as
   Claude Code or Claude Desktop use FixIt: "which urgent issues have waited longest?",
-  "tell the tenant the plumber comes Thursday". Nine tools over the REST API, signed in as
+  "tell the tenant the plumber comes Thursday". Twelve tools over the REST API, signed in as
   one FixIt user, so it sees and may do exactly what that user can in the web app. Runs
-  locally, free. Why and how: [decision record 0007](docs/decisions/0007-mcp-server.md).
+  locally, free. Why and how: decision records [0007](docs/decisions/0007-mcp-server.md)
+  and [0013](docs/decisions/0013-mcp-hardening.md) (safety, error handling, contract-checked tests).
 - **Telemetry** (advanced option): OpenTelemetry in the API sends a trace for every
   request (route, middleware, each SQL query, OpenStreetMap and Ollama calls) and metrics,
   including FixIt's own (issues reported, status changes, report check time), to Grafana
@@ -164,7 +165,7 @@ cd backend && npx @redocly/cli lint openapi.yaml   # or from backend/ (same rule
 ```bash
 cd backend && npm test     # 137 tests against real PostgreSQL (needs `docker compose up -d db`)
 cd frontend && npm test    # 144 tests, offline (jsdom, fake fetch)
-cd mcp && npm test         # 11 tests, offline (real MCP client, fake API)
+cd mcp && npm test         # 23 tests, offline (real MCP client, fake API checked against the contract)
 ```
 
 ## Telemetry (optional)

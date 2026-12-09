@@ -21,5 +21,6 @@ contract, write a record here, and only then change the code.
 | [0010](0010-profiles.md) | Profiles, profile photos, and contact details on an issue | Accepted |
 | [0011](0011-interface-languages.md) | The interface in English, Spanish and French | Accepted |
 | [0012](0012-account-deactivation.md) | Deactivating an account: instant, final, history kept under an anonymous name | Accepted |
+| [0013](0013-mcp-hardening.md) | A safer, sturdier MCP server, kept in step with the contract | Accepted |
 
 Template: **Status · Date · Context · Decision · Alternatives considered · Consequences.**
