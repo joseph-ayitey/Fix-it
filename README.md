@@ -3,21 +3,136 @@
 Property maintenance between landlords, tenants and the workers who do the repairs,
 without the lost texts and "I told you weeks ago".
 
+**Live demo:** [fix-itcare.vercel.app](https://fix-itcare.vercel.app) (demo accounts
+below, all with password `password123`; fake data only).
+
+## Contents
+
+- [Project overview](#project-overview)
+- [Screenshots](#screenshots)
+- [Key features](#key-features)
+- [Technologies used](#technologies-used)
+- [Architecture overview](#architecture-overview)
+- [Installation](#installation)
+- [Tests and checks](#before-you-push)
+- [Deploying](#deploying-vercel--neon)
+- [AI-assisted development](#ai-assisted-development)
+- [Roadmap](#whats-next-roadmap)
+
+## Project overview
+
+Repairs in rented homes usually run on scattered phone calls, WhatsApp messages and
+emails. Tenants don't know if anyone has seen their report, landlords lose track of what
+is urgent, and workers get the details second-hand. FixIt puts the whole repair in one
+place.
+
 A tenant reports what's broken, with how urgent it is and photos. The landlord sees it in
 one inbox, urgent and longest-waiting first, and assigns a worker from their team, who
 sees just their own jobs. Everyone follows the issue on one timeline that records every
 message and status change with who and when. The worker or landlord marks it fixed, and
 the tenant confirms it or reopens it with a reason.
 
-```
-fixit/
-  backend/    Node.js + Express API, OpenStreetMap (Nominatim) client, CSV import,
-              PostgreSQL schema + docker-compose.yml
-  frontend/   Vite + React web app for landlords, tenants and workers
-  mcp/        MCP server: lets an AI assistant use FixIt through the API
+There are three roles, each with their own view of the same data:
+
+| Role | What they do in FixIt |
+| --- | --- |
+| **Tenant** | Joins their home with a code from the landlord, reports issues with photos, follows progress, confirms the fix |
+| **Landlord** | Adds properties (or imports them from CSV), sees every issue in one inbox, offers jobs to workers, approves the work |
+| **Worker** | Gets job offers, accepts or declines, updates the status, sees only the jobs they're on |
+
+## Screenshots
+
+Taken from the live demo, signed in with the demo accounts.
+
+| Landlord dashboard | One issue, one timeline |
+| --- | --- |
+| ![Landlord dashboard with issue counts, a map of the properties and a live activity feed](docs/screenshots/landlord-dashboard.png) | ![An issue page: details, the people on the issue, and its full history from report to closed](docs/screenshots/issue-detail.png) |
+| **Tenant: report an issue** | **Profile page** |
+| ![The report form: summary, category, urgency with examples, details and photos](docs/screenshots/tenant-report.png) | ![The profile page: photo, about you, and access notes for workers](docs/screenshots/profile.png) |
+
+## Key features
+
+- **Report with photos and urgency:** clear examples for Low, Normal and Urgent so
+  tenants choose well; photos are made smaller in the browser before upload.
+- **AI report check:** before a report is sent, an AI agent suggests marking it Urgent
+  when it sounds like a safety risk (with safety advice for gas or sparks) and spots
+  repeats of the tenant's own open issues. It runs on a free local model and falls back
+  to built-in rules. The tenant always decides.
+- **One inbox for landlords:** urgent and longest-waiting first, with filters by urgency,
+  category, worker and property, search, and cursor pagination.
+- **Job offers:** the landlord offers a job to a worker from their team or the worker
+  directory; the worker accepts or declines.
+- **One timeline per issue:** every message, photo and status change, with who and when.
+  Notes between landlord and worker can be private, so tenants never see them.
+- **Both sides confirm the fix:** open, in progress, resolved, closed. An issue only closes
+  when the tenant and landlord both agree; the tenant can reopen it with a reason.
+- **Dashboard and map:** counts of what needs attention, a live activity feed, and the
+  properties on an OpenStreetMap map, coloured by open and urgent issues.
+- **Live updates:** pages refresh by themselves, so landlord, tenant and worker see the
+  same state without reloading.
+- **Profiles with privacy:** photo, phone, work details or home access notes, shown only
+  to people who share an active issue with you.
+- **Three languages:** English, Spanish and French for the whole interface and the report
+  check, saved to your profile.
+- **Account deactivation:** instant and final; personal details are erased while the
+  repair history stays complete for everyone else.
+- **Light and dark mode**, keyboard-friendly forms, and friendly error messages.
+- **Worker payouts (in progress, Stripe test mode):** workers connect a Stripe payout
+  account; paying for approved work is the next step ([roadmap phase 4](#phase-4-landlords-pay-workers-stripe-connect)).
+
+## Technologies used
+
+| Area | Technology |
+| --- | --- |
+| Frontend | React 19, React Router, Vite, Leaflet (maps), plain CSS with light and dark themes |
+| Backend | Node.js (20 or newer), Express 5, JSON Web Tokens, Multer (photo uploads), csv-parse |
+| Database | PostgreSQL 16 (Docker locally, Neon in production), SQL migrations, repository layer |
+| API contract | OpenAPI 3.1 (`backend/openapi.yaml`), enforced by express-openapi-validator, linted with Redocly; errors as RFC 9457 Problem Details |
+| Maps and addresses | OpenStreetMap: Nominatim for geocoding, map tiles in Leaflet |
+| AI in the app | Ollama running `qwen2.5:3b` locally, with built-in rules as a fallback |
+| AI for development | Claude Code, a custom pre-push checker agent, and an MCP server (Model Context Protocol SDK, Zod) |
+| Payments | Stripe Connect (Express accounts), test mode |
+| Observability | OpenTelemetry traces and metrics, Grafana (grafana/otel-lgtm in Docker) |
+| Testing | node:test against real PostgreSQL, Vitest with Testing Library and jsdom |
+| Deployment | Vercel (website and API as one project), Neon (PostgreSQL), both on free plans |
+
+## Architecture overview
+
+FixIt is three parts that talk over one REST API:
+
+```mermaid
+flowchart LR
+    U(["Tenant · Landlord · Worker"]) --> FE["React web app<br/>frontend/"]
+    AI(["AI assistant<br/>Claude Code / Desktop"]) --> MCP["MCP server<br/>mcp/"]
+    FE -->|"/api + token"| API["Express API<br/>backend/"]
+    MCP -->|"/api + token"| API
+    API -->|SQL| DB[("PostgreSQL")]
+    API --> OSM["OpenStreetMap<br/>Nominatim"]
+    API --> LLM["Ollama<br/>(report check)"]
+    API --> ST["Stripe<br/>(payouts)"]
 ```
 
-## Project structure
+- **The contract comes first.** [`backend/openapi.yaml`](backend/openapi.yaml) describes
+  every endpoint. The server checks every request against it, and every response in
+  development and tests, so the frontend, the MCP server and the docs can't drift from
+  the API.
+- **Layers in the backend:** routes read the request and check the sign-in, models apply
+  the business rules and are the only code that runs SQL, and `db/` holds the pool and
+  migrations.
+- **One file talks to the API in the frontend** (`frontend/src/api.js`), and each screen
+  is one file in `pages/`.
+
+How a request travels: **page** (`frontend/src/pages`) → **`api.js`** → Vite forwards
+`/api` → **route** (`backend/src/routes`) checks the sign-in and the input → **model**
+(`backend/src/models`) applies the rules and runs SQL → **PostgreSQL** in Docker. The
+answer goes back the same way as JSON.
+
+More detail: diagrams of each layer, the life of an issue, the data model and an
+architecture review are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Why the API looks
+the way it does is in the [decision records](docs/decisions/README.md), and the error
+types in [docs/problems.md](docs/problems.md).
+
+### Project structure
 
 ```
 FIX-IT/
@@ -26,6 +141,7 @@ FIX-IT/
 ├── docs/
 │   ├── ARCHITECTURE.md        diagrams, architecture review, roadmap
 │   ├── problems.md            the API's error types (RFC 9457 Problem Details)
+│   ├── screenshots/           the README's screenshots (from the live demo)
 │   └── decisions/             decision records (why the API looks the way it does)
 ├── scripts/                   check-all.mjs (every pre-push check), pre-push-agent.sh
 ├── .claude/agents/            pre-push-checker.md: the developer agent (Claude Code)
@@ -70,55 +186,16 @@ FIX-IT/
     └── test/                  node:test, real MCP client against a fake API
 ```
 
-**Diagrams and an architecture review:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+## Installation
 
-How a request travels: **page** (`frontend/src/pages`) → **`api.js`** → Vite forwards
-`/api` → **route** (`backend/src/routes`) checks the sign-in and the input → **model**
-(`backend/src/models`) applies the rules and runs SQL → **PostgreSQL** in Docker. The
-answer goes back the same way as JSON.
+**You need:** [Node.js](https://nodejs.org) 20 or newer, [Docker](https://www.docker.com)
+(for PostgreSQL) and git. Optional: [Ollama](https://ollama.com) for the AI report check,
+and a Stripe **test** key for payouts.
 
-**Week 3: the API contract.** [`backend/openapi.yaml`](backend/openapi.yaml) (OpenAPI 3.1,
-linted with Redocly) describes every endpoint; the server enforces it on every request,
-and on every response in development and tests. Errors are [Problem Details](docs/problems.md),
-lists are cursor-paginated, creating an issue is idempotent, and every design decision is
-recorded in [docs/decisions/](docs/decisions/README.md).
-
-**Week 4: two agents, free to run.**
-- **Report check** (in the app): when a tenant presses Send, an AI agent checks the report
-  first. It suggests marking it Urgent when it sounds like a safety risk (and gives safety
-  advice for gas or sparks), and points out when it repeats one of the tenant's own open
-  issues. It works in a loop with two tools, runs on a free local model
-  ([Ollama](https://ollama.com), `qwen2.5:3b`), and falls back to built-in rules when the
-  model is off or slow. The tenant always decides. Why and how:
-  [decision record 0005](docs/decisions/0005-report-check-assistant.md).
-- **Pre-push checker** (for development): `./scripts/pre-push-agent.sh` runs every check
-  (database, contract, both test suites, build, test counts in the docs), fixes what it
-  safely can, checks again and reports. It's a Claude Code agent
-  ([`.claude/agents/pre-push-checker.md`](.claude/agents/pre-push-checker.md)) driving
-  [`scripts/check-all.mjs`](scripts/check-all.mjs); it can't commit, push or read `.env`.
-- **MCP server** (advanced option): [`mcp/`](mcp/README.md) lets an AI assistant such as
-  Claude Code or Claude Desktop use FixIt: "which urgent issues have waited longest?",
-  "tell the tenant the plumber comes Thursday". Twelve tools over the REST API, signed in as
-  one FixIt user, so it sees and may do exactly what that user can in the web app. Runs
-  locally, free. Why and how: decision records [0007](docs/decisions/0007-mcp-server.md)
-  and [0013](docs/decisions/0013-mcp-hardening.md) (safety, error handling, contract-checked tests).
-- **Telemetry** (advanced option): OpenTelemetry in the API sends a trace for every
-  request (route, middleware, each SQL query, OpenStreetMap and Ollama calls) and metrics,
-  including FixIt's own (issues reported, status changes, report check time), to Grafana
-  running locally in Docker, with a ready-made dashboard. Off unless you turn it on; see
-  [Telemetry](#telemetry-optional) below and
-  [decision record 0008](docs/decisions/0008-opentelemetry-grafana.md).
-- **Deploy** (advanced option): the website and API on Vercel, the database on Neon, both
-  on free plans. Photos are stored in the database and made smaller in the browser before
-  upload, since Vercel keeps no files and limits request size. See
-  [Deploying](#deploying-vercel--neon) below and
-  [decision record 0009](docs/decisions/0009-deploy-vercel-neon.md).
-
-**Week 1 hand-in:** the API choice, how to run it, the schema and what was surprising in
-the data are all in **[backend/README.md](backend/README.md)**, which starts with a table
-mapping each assignment item to its file.
-
-## Quick start
+```bash
+git clone https://github.com/joseph-ayitey/Fix-it.git
+cd Fix-it
+```
 
 ```bash
 # terminal 1: database + API
@@ -163,8 +240,8 @@ cd backend && npx @redocly/cli lint openapi.yaml   # or from backend/ (same rule
 ## Tests
 
 ```bash
-cd backend && npm test     # 137 tests against real PostgreSQL (needs `docker compose up -d db`)
-cd frontend && npm test    # 144 tests, offline (jsdom, fake fetch)
+cd backend && npm test     # 148 tests against real PostgreSQL (needs `docker compose up -d db`)
+cd frontend && npm test    # 150 tests, offline (jsdom, fake fetch)
 cd mcp && npm test         # 23 tests, offline (real MCP client, fake API checked against the contract)
 ```
 
@@ -246,6 +323,7 @@ Under **Environment Variables** add these, with **Production** ticked for every 
 | `NOMINATIM_USER_AGENT` | `fixit-course-project/1.0` (map locations; leave out to turn them off) |
 | `GEOCODE_LANGUAGE` | `en` |
 | `PG_POOL_MAX` | `3` |
+| `STRIPE_SECRET_KEY` | optional: a Stripe **test** key (`sk_test_…`) to switch on payouts (decision record [0014](docs/decisions/0014-payments-stripe-connect.md)) |
 
 Then **Deploy**. Every push to `main` deploys again. A change to the variables only takes
 effect after a new deploy (Deployments → ⋯ → **Redeploy**). Check
@@ -269,6 +347,77 @@ redeploy. The data stays; there's no need to seed again.
 - No AI report check online (the rules answer instead), and no telemetry.
 - Neon's free database sleeps when idle, so the first request after a quiet period takes
   a second or two longer.
+
+## AI-assisted development
+
+I built FixIt with [Claude Code](https://claude.com/claude-code) as a pair programmer:
+28 of the 31 commits are co-authored with Claude. AI shows up in three places in this
+project: how it was built, a developer agent that checks the work, and features inside
+the app itself.
+
+**How I worked with it**
+- **Contract first, then code.** I wrote and agreed the OpenAPI contract before any code
+  changed, and the server enforces it. That gave the AI a precise target and made its
+  mistakes show up straight away as failing requests or tests, instead of quietly drifting.
+- **Small steps, each one tested.** Every feature came with tests (backend against real
+  PostgreSQL, frontend in jsdom, MCP against a fake API checked against the contract). I
+  ran the app and tested by hand before every commit, and I decided when to commit and push.
+- **Decisions written down.** Each bigger choice (error format, pagination, idempotency,
+  the report check, deploying, payments…) has a short [decision record](docs/decisions/README.md),
+  drafted with the AI and reviewed by me. They explain the *why* that code alone doesn't.
+- **A zero-cost rule.** I asked for free options only: a local model through Ollama
+  instead of a paid AI API, free tiers on Vercel and Neon, Stripe in test mode.
+
+**AI that I built into the project**
+- **Pre-push checker** (developer agent): `./scripts/pre-push-agent.sh` runs every check
+  (database, contract, both test suites, build, test counts in the docs), fixes what it
+  safely can, checks again and reports. It's a Claude Code agent
+  ([`.claude/agents/pre-push-checker.md`](.claude/agents/pre-push-checker.md)) driving
+  [`scripts/check-all.mjs`](scripts/check-all.mjs); it can't commit, push or read `.env`.
+- **Report check** (in-app agent): works in a loop with two tools on a free local model
+  ([Ollama](https://ollama.com), `qwen2.5:3b`) and falls back to built-in rules when the
+  model is off or slow. [Decision record 0005](docs/decisions/0005-report-check-assistant.md).
+- **MCP server:** [`mcp/`](mcp/README.md) lets an AI assistant such as Claude Code or
+  Claude Desktop use FixIt ("which urgent issues have waited longest?", "tell the tenant
+  the plumber comes Thursday"). Twelve tools over the REST API, signed in as one FixIt
+  user, so it sees and may do exactly what that user can in the web app. Decision records
+  [0007](docs/decisions/0007-mcp-server.md) and [0013](docs/decisions/0013-mcp-hardening.md).
+
+**What I learned**
+- **The AI is fast, but I stay responsible.** It writes a lot of correct code quickly, but
+  it also made confident mistakes. Tests, the contract and running the app myself are what
+  caught them, not trust.
+- **Real deploys teach what docs don't.** The first Vercel deploy failed on details no
+  tutorial mentioned (Vercel's request helpers clashing with Express, variables not ticked
+  for Production). Debugging them together from the logs worked well, and the fixes are
+  now in the [Deploying](#deploying-vercel--neon) steps.
+- **Never paste secrets into a chat.** I once shared a database connection string while
+  debugging and had to rotate the password. Secrets now stay in `.env` files and in
+  Vercel's settings only.
+- **Give an agent limits.** An agent once stopped a process by name and took my own dev
+  server down with it. Now agents may only stop what they started, and the pre-push
+  checker can't commit, push or read `.env`.
+- **Local AI needs patience.** A free local model is slower and less reliable than a paid
+  API, which is why the report check always has a rules-based fallback and the tenant
+  always has the final say.
+
+## Course assignments
+
+Where each weekly hand-in lives:
+
+- **Week 1:** the API choice, how to run it, the schema and what was surprising in the
+  data are in **[backend/README.md](backend/README.md)**, which starts with a table mapping
+  each assignment item to its file.
+- **Week 3, the API contract:** [`backend/openapi.yaml`](backend/openapi.yaml) (OpenAPI 3.1,
+  linted with Redocly). Errors are [Problem Details](docs/problems.md), lists are
+  cursor-paginated, creating an issue is idempotent, and every design decision is in
+  [docs/decisions/](docs/decisions/README.md).
+- **Week 4, agents:** the report check and the pre-push checker (see
+  [AI-assisted development](#ai-assisted-development)), plus the advanced options: the MCP
+  server, [telemetry](#telemetry-optional) with OpenTelemetry and Grafana
+  ([decision record 0008](docs/decisions/0008-opentelemetry-grafana.md)), and the
+  [deploy](#deploying-vercel--neon) on Vercel and Neon
+  ([decision record 0009](docs/decisions/0009-deploy-vercel-neon.md)).
 
 ## What's next: roadmap
 
@@ -313,11 +462,14 @@ the one before it. The reasons, and the design of the bigger items, are in
 - [ ] **Browser tests** (Playwright) for the main journey: report → offer → accept → fix → confirm
 
 ### Phase 4: landlords pay workers (Stripe Connect)
-Needs phases 1 and 3 first: verified accounts, HTTPS (Stripe must reach your webhook)
-and background jobs.
-- [ ] **Workers connect a payout account** with Stripe Connect (Express). Stripe checks their identity and pays them out; FixIt never sees bank details
-- [ ] **Price on the job:** the offer (or the worker's quote) carries an amount the landlord agrees to
-- [ ] **Pay on approval:** when the landlord approves the work, they pay through Stripe Checkout, and Stripe sends the money to the worker's account (optionally minus a platform fee)
+Built in Stripe **test mode** first; real money needs phase 1 (verified accounts) and the
+open questions in [decision record 0014](docs/decisions/0014-payments-stripe-connect.md)
+(refunds, Stripe's Connect charges, VAT and DAC7). FixIt's fee is 5% in total: the
+landlord pays the quote + 2.5%, the worker receives the quote − 2.5% (at least €1.00 in
+all), and Stripe's processing fee comes out of FixIt's share.
+- [x] **Workers connect a payout account** with Stripe Connect (Express): a *Payouts* card on the profile page. Stripe checks their identity and pays them out; FixIt never sees bank details (migration 008)
+- [ ] **The worker quotes the price:** the offer goes out without one, the worker answers with a quote, and the landlord agrees before work starts, seeing the fee breakdown
+- [ ] **Pay on approval:** when the landlord approves the work, they pay through Stripe Checkout, and Stripe sends the money to the worker's account, minus FixIt's fee
 - [ ] **Webhooks decide what's paid:** the payment counts only once Stripe confirms it (`payment_intent.succeeded`, signature verified), never because the browser says so
 - [ ] **A `payments` table** and timeline entries ("Maria paid Marc R. 85 EUR"), with refunds and disputes handled
 - [ ] **Later:** hold the payment when the offer is accepted and release it when both confirm (escrow-style)
