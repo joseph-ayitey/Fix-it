@@ -9,7 +9,8 @@ below, all with password `password123`; fake data only).
 ## Contents
 
 - [Project overview](#project-overview)
-- [Screenshots](#screenshots)
+- [Project screenshots](#-project-screenshots)
+- [Live demo](#-live-demo)
 - [Key features](#key-features)
 - [Technologies used](#technologies-used)
 - [Architecture overview](#architecture-overview)
@@ -40,15 +41,42 @@ There are three roles, each with their own view of the same data:
 | **Landlord** | Adds properties (or imports them from CSV), sees every issue in one inbox, offers jobs to workers, approves the work |
 | **Worker** | Gets job offers, accepts or declines, updates the status, sees only the jobs they're on |
 
-## Screenshots
+## 📸 Project Screenshots
 
-Taken from the live demo, signed in with the demo accounts.
+Taken from the live demo, using the demo accounts.
 
-| Landlord dashboard | One issue, one timeline |
-| --- | --- |
-| ![Landlord dashboard with issue counts, a map of the properties and a live activity feed](docs/screenshots/landlord-dashboard.png) | ![An issue page: details, the people on the issue, and its full history from report to closed](docs/screenshots/issue-detail.png) |
-| **Tenant: report an issue** | **Profile page** |
-| ![The report form: summary, category, urgency with examples, details and photos](docs/screenshots/tenant-report.png) | ![The profile page: photo, about you, and access notes for workers](docs/screenshots/profile.png) |
+### Homepage
+![FixIt Homepage](screenshots/homepage.png)
+
+### Dashboard
+![FixIt Dashboard](screenshots/dashboard.png)
+
+### Key Features
+One issue, one timeline, from report to closed:
+
+![FixIt Features](screenshots/features.png)
+
+Tenants report an issue with its urgency, details and photos:
+
+![FixIt report form](screenshots/tenant-report.png)
+
+Before a report is sent, FixIt spots danger signs, gives safety advice and suggests
+marking it Urgent. The live demo uses the built-in rules, as shown here; with
+[Ollama](https://ollama.com) running locally, an AI agent does the check:
+
+![FixIt report check](screenshots/ai-report-check.png)
+
+Everyone has a profile page:
+
+![FixIt profile page](screenshots/profile.png)
+
+### Mobile View
+![FixIt Mobile View](screenshots/mobile-view.png)
+![FixIt dashboard on a phone](screenshots/mobile-dashboard.png)
+
+## 🚀 Live Demo
+
+[Visit FixIt](https://fix-itcare.vercel.app/)
 
 ## Key features
 
