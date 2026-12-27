@@ -43,7 +43,8 @@ There are three roles, each with their own view of the same data:
 
 ## 📸 Project Screenshots
 
-Taken from the live demo, using the demo accounts.
+Taken with the demo accounts: the AI screenshot from FixIt running locally, the others from
+the live demo.
 
 ### 1. Homepage
 The overall design.
@@ -61,9 +62,10 @@ One issue on one timeline, from report to closed, shared by tenant, landlord and
 ![FixIt Features](screenshots/features.png)
 
 ### 4. AI Functionality
-The report check: before a report is sent, FixIt spots danger signs, gives safety advice
-and suggests marking it Urgent. With [Ollama](https://ollama.com) running locally, an AI
-agent does the check; the live demo uses the built-in rules, as shown here.
+The report check: before a report is sent, an AI agent running locally in
+[Ollama](https://ollama.com) (`qwen2.5:3b`) looks into it. Here it suggests marking a leak
+as Urgent and spots that the tenant already reported it. The tenant always decides. The
+live demo has no AI model, so built-in rules do the check there.
 
 ![FixIt AI report check](screenshots/ai-report-check.png)
 
@@ -164,7 +166,7 @@ types in [docs/problems.md](docs/problems.md).
 FIX-IT/
 ├── README.md                  this file
 ├── .gitignore                 keeps .env, node_modules and runtime data out of git
-├── screenshots/               the README's screenshots (from the live demo)
+├── screenshots/               the README's screenshots
 │   ├── homepage.png
 │   ├── dashboard.png
 │   ├── features.png
