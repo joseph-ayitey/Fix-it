@@ -164,10 +164,15 @@ types in [docs/problems.md](docs/problems.md).
 FIX-IT/
 ├── README.md                  this file
 ├── .gitignore                 keeps .env, node_modules and runtime data out of git
+├── screenshots/               the README's screenshots (from the live demo)
+│   ├── homepage.png
+│   ├── dashboard.png
+│   ├── features.png
+│   ├── ai-report-check.png
+│   └── mobile-view.png
 ├── docs/
 │   ├── ARCHITECTURE.md        diagrams, architecture review, roadmap
 │   ├── problems.md            the API's error types (RFC 9457 Problem Details)
-│   ├── screenshots/           the README's screenshots (from the live demo)
 │   └── decisions/             decision records (why the API looks the way it does)
 ├── scripts/                   check-all.mjs (every pre-push check), pre-push-agent.sh
 ├── .claude/agents/            pre-push-checker.md: the developer agent (Claude Code)
