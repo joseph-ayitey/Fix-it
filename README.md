@@ -45,34 +45,32 @@ There are three roles, each with their own view of the same data:
 
 Taken from the live demo, using the demo accounts.
 
-### Homepage
+### 1. Homepage
+The overall design.
+
 ![FixIt Homepage](screenshots/homepage.png)
 
-### Dashboard
+### 2. Main Dashboard
+The landlord's view: issue counts, a map of the properties and a live activity feed.
+
 ![FixIt Dashboard](screenshots/dashboard.png)
 
-### Key Features
-One issue, one timeline, from report to closed:
+### 3. Key Features
+One issue on one timeline, from report to closed, shared by tenant, landlord and worker.
 
 ![FixIt Features](screenshots/features.png)
 
-Tenants report an issue with its urgency, details and photos:
+### 4. AI Functionality
+The report check: before a report is sent, FixIt spots danger signs, gives safety advice
+and suggests marking it Urgent. With [Ollama](https://ollama.com) running locally, an AI
+agent does the check; the live demo uses the built-in rules, as shown here.
 
-![FixIt report form](screenshots/tenant-report.png)
+![FixIt AI report check](screenshots/ai-report-check.png)
 
-Before a report is sent, FixIt spots danger signs, gives safety advice and suggests
-marking it Urgent. The live demo uses the built-in rules, as shown here; with
-[Ollama](https://ollama.com) running locally, an AI agent does the check:
+### 5. Mobile View
+FixIt on a phone.
 
-![FixIt report check](screenshots/ai-report-check.png)
-
-Everyone has a profile page:
-
-![FixIt profile page](screenshots/profile.png)
-
-### Mobile View
 ![FixIt Mobile View](screenshots/mobile-view.png)
-![FixIt dashboard on a phone](screenshots/mobile-dashboard.png)
 
 ## 🚀 Live Demo
 
